@@ -37,6 +37,25 @@ struct QuotaState: Equatable {
     var kind = Kind.waiting, windows: [QuotaWindow] = [], at = Date.distantPast
     /// Cửa sổ sắp cạn nhất, để hiện trên dock.
     func tight(_ now: Date = Date()) -> QuotaWindow? { windows.filter { !$0.stale(now) }.max { $0.used < $1.used } }
+    /// Không có trên máy hoặc chưa đăng nhập, tức là người dùng không dùng tới.
+    var unused: Bool { kind == .missing || kind == .signedOut }
+}
+
+/// Một số trên thẻ ở dock.
+struct QuotaItem: Identifiable {
+    var service: QuotaService, short: String, title: String, window: QuotaWindow?
+    var id: String { title }
+    /// Dùng cả hai dịch vụ thì mỗi bên một số, lấy cửa sổ sắp cạn nhất. Chỉ dùng một thì hiện phiên 5 giờ và tuần của bên đó.
+    static func list(_ st: [QuotaService: QuotaState], _ now: Date) -> [QuotaItem] {
+        let used = QuotaService.allCases.filter { !(st[$0]?.unused ?? false) }
+        if used.count == 1, let s = used.first, let x = st[s], x.kind == .ok, let a = x.windows.first(where: { $0.name.hasPrefix("Phiên") }) {
+            // Phiên vừa hết giờ thì bắt đầu lại từ 0, chờ lần hỏi kế tiếp.
+            let p = a.stale(now) ? QuotaWindow(name: a.name, used: 0, resets: nil) : a
+            let w = x.windows.filter { !$0.name.hasPrefix("Phiên") && !$0.stale(now) }.max { $0.used < $1.used }
+            return [.init(service: s, short: "5 giờ", title: "\(s.title) 5 giờ", window: p), .init(service: s, short: "Tuần", title: "\(s.title) tuần", window: w)]
+        }
+        return QuotaService.allCases.map { .init(service: $0, short: $0.title, title: $0.title, window: st[$0]?.tight(now)) }
+    }
 }
 
 @Observable final class Quota {
@@ -70,6 +89,7 @@ struct QuotaState: Equatable {
     }
     func sample() {
         let n = Date()
+        if demo == "claude" { state = [.claude: .init(kind: .ok, windows: [.init(name: "Phiên 5 giờ", used: 19, resets: n + 14_000), .init(name: "Tuần này", used: 59, resets: n + 220_000)], at: n), .codex: .init(kind: .missing, at: n)]; return }
         state = [.claude: .init(kind: .ok, windows: [.init(name: "Phiên 5 giờ", used: 42, resets: n + 7900), .init(name: "Tuần này", used: 18, resets: n + 320_000)], at: n),
                  .codex: .init(kind: .ok, windows: [.init(name: "Phiên 5 giờ", used: 67, resets: n + 3900), .init(name: "Tuần này", used: 31, resets: n + 210_000)], at: n)]
     }
@@ -119,9 +139,9 @@ struct QuotaState: Equatable {
         }
         return out
     }
-    /// "3pm (Asia/Saigon)", "Jan 3 at 3:30pm (Asia/Saigon)".
+    /// "3pm (Asia/Saigon)", "Jan 3 at 3:30pm (Asia/Saigon)", "Jan 3, 2027 at 6am (Asia/Saigon)".
     static func when(_ s: String, _ now: Date) -> Date? {
-        guard let m = try? NSRegularExpression(pattern: #"^(?:([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:,? at|,)? )?(\d{1,2})(?::(\d{2}))? ?([ap]m)(?: \(([^)]+)\))?"#).firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
+        guard let m = try? NSRegularExpression(pattern: #"^(?:([A-Z][a-z]{2})[a-z]* (\d{1,2})(?:, \d{4})?(?:,? at|,)? )?(\d{1,2})(?::(\d{2}))? ?([ap]m)(?: \(([^)]+)\))?"#).firstMatch(in: s, range: NSRange(s.startIndex..., in: s)) else { return nil }
         func g(_ i: Int) -> String? { Range(m.range(at: i), in: s).map { String(s[$0]) } }
         var c = Calendar(identifier: .gregorian); if let z = g(6), let tz = TimeZone(identifier: z) { c.timeZone = tz }
         guard let h0 = g(3).flatMap(Int.init) else { return nil }
@@ -180,12 +200,18 @@ struct QuotaState: Equatable {
 // MARK: - Thẻ trên dock
 
 extension WidgetTile {
+    /// Chỉ có một dịch vụ thì không cần màu riêng để phân biệt: dùng màu chữ của theme cho dễ thấy trên mọi nền.
+    private func tone(_ x: QuotaItem) -> Color {
+        let v = x.window?.used ?? 0
+        return x.short == x.service.title ? tone(x.service, v) : v >= 90 ? Color(hex: 0xFF6A4D) : look.ink
+    }
     private func tone(_ s: QuotaService, _ v: Double) -> Color { hot == .clear ? look.ink.opacity(s == .claude ? 1 : 0.6) : s.bar(v, theme) }
     private func percent(_ w: QuotaWindow?) -> String { w.map { "\(Int($0.used.rounded()))" } ?? "--" }
-    private func dial(_ s: QuotaService, _ w: QuotaWindow?) -> some View {
-        ZStack {
-            Ring(v: (w?.used ?? 0) / 100, color: tone(s, w?.used ?? 0).opacity(w == nil ? 0 : 1), base: look.ink.opacity(0.18), w: 4 * k)
-            VStack(spacing: -1 * k) { Text(percent(w)).font(f(12.5, .semibold)).monospacedDigit(); Text(s.title).font(f(7.5, .semibold)).foregroundStyle(look.sub) }
+    private func dial(_ x: QuotaItem) -> some View {
+        let w = x.window
+        return ZStack {
+            Ring(v: (w?.used ?? 0) / 100, color: tone(x).opacity(w == nil ? 0 : 1), base: look.ink.opacity(0.18), w: 4 * k)
+            VStack(spacing: -1 * k) { Text(percent(w)).font(f(12.5, .semibold)).monospacedDigit(); Text(x.short).font(f(7.5, .semibold)).foregroundStyle(look.sub) }
         }.frame(width: 44 * k, height: 44 * k)
     }
     private func line(_ v: Double, _ c: Color) -> some View {
@@ -193,29 +219,29 @@ extension WidgetTile {
     }
     @ViewBuilder var quota: some View {
         TimelineView(.everyMinute) { t in
-            let q = Quota.shared, all = QuotaService.allCases.map { ($0, q[$0].tight(t.date)) }
+            let q = Quota.shared, all = QuotaItem.list(q.state, t.date)
             switch span {
             case 1:
                 ZStack {
                     ForEach(Array(all.enumerated()), id: \.offset) { i, x in
-                        Ring(v: (x.1?.used ?? 0) / 100, color: tone(x.0, x.1?.used ?? 0).opacity(x.1 == nil ? 0 : 1), base: look.ink.opacity(0.18), w: 5 * k).padding(Double(i) * 7 * k)
+                        Ring(v: (x.window?.used ?? 0) / 100, color: tone(x).opacity(x.window == nil ? 0 : 1), base: look.ink.opacity(0.18), w: 5 * k).padding(Double(i) * 7 * k)
                     }
                 }.frame(width: 42 * k, height: 42 * k)
-            case 2: HStack(spacing: 0) { ForEach(all, id: \.0) { dial($0.0, $0.1).frame(maxWidth: .infinity) } }.padding(.horizontal, 4 * k)
+            case 2: HStack(spacing: 0) { ForEach(all) { dial($0).frame(maxWidth: .infinity) } }.padding(.horizontal, 4 * k)
             case 3:
-                VStack(spacing: 7 * k) { ForEach(all, id: \.0) { s, w in
+                VStack(spacing: 7 * k) { ForEach(all) { x in let w = x.window
                     HStack(spacing: 7 * k) {
-                        Text(s.title).font(f(11.5, .semibold)).frame(width: 42 * k, alignment: .leading)
-                        line(w?.used ?? 0, tone(s, w?.used ?? 0))
+                        Text(x.short).font(f(11.5, .semibold)).frame(width: 42 * k, alignment: .leading)
+                        line(w?.used ?? 0, tone(x))
                         Text(w == nil ? "--" : percent(w) + "%").font(f(11.5, .semibold)).monospacedDigit().frame(width: 34 * k, alignment: .trailing)
                     }
                 } }.padding(.horizontal, 11 * k)
             default:
-                HStack(spacing: 14 * k) { ForEach(all, id: \.0) { s, w in
+                HStack(spacing: 14 * k) { ForEach(all) { x in let s = x.service, w = x.window
                     VStack(alignment: .leading, spacing: 4 * k) {
-                        HStack { Text(s.title); Spacer(minLength: 0); Text(w == nil ? "--" : percent(w) + "%").monospacedDigit() }.font(f(12, .semibold))
-                        line(w?.used ?? 0, tone(s, w?.used ?? 0))
-                        Text(w.map { $0.resets == nil ? $0.name : "Còn " + Quota.left($0.resets, t.date) } ?? note(q[s].kind)).font(f(10)).foregroundStyle(look.sub).minimumScaleFactor(0.8)
+                        HStack { Text(x.title).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 0); Text(w == nil ? "--" : percent(w) + "%").monospacedDigit() }.font(f(12, .semibold))
+                        line(w?.used ?? 0, tone(x))
+                        Text(w.map { $0.resets == nil ? ($0.used == 0 ? "Vừa làm mới" : $0.name) : "Còn " + Quota.left($0.resets, t.date) } ?? note(q[s].kind)).font(f(10)).foregroundStyle(look.sub).minimumScaleFactor(0.8)
                     }.frame(maxWidth: .infinity)
                 } }.padding(.horizontal, 11 * k)
             }
@@ -228,15 +254,15 @@ extension WidgetTile {
 
 struct QuotaPanel: Seen {
     var seen: some View {
-        let q = Quota.shared
+        let q = Quota.shared, ok = QuotaService.allCases.filter { q[$0].kind == .ok }, list = ok.isEmpty ? QuotaService.allCases : QuotaService.allCases.filter { q[$0].kind != .missing }
         VStack(alignment: .leading, spacing: 16) {
-            ForEach(QuotaService.allCases) { s in
+            ForEach(list) { s in
                 let x = q[s]
                 VStack(alignment: .leading, spacing: 11) {
                     HStack { Text(s.title).font(.system(size: 15, weight: .semibold)); Spacer(); Button("Xem trên web") { NSWorkspace.shared.open(s.page); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
                     if x.windows.isEmpty { empty(s, x.kind) } else { ForEach(x.windows) { row($0, s) } }
                 }
-                if s != QuotaService.allCases.last { Divider() }
+                if s != list.last { Divider() }
             }
             HStack {
                 Text(q.busy ? "Đang hỏi…" : q.state.values.map(\.at).max().map { "Cập nhật lúc \(VN.time($0))" } ?? "").font(.system(size: 11.5)).foregroundStyle(Theme.dim)

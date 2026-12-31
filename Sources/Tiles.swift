@@ -18,7 +18,7 @@ extension WidgetKind {
         case (.clipboard, 1): "Số đoạn đã chép"; case (.clipboard, 2): "Số đoạn, có nhãn"; case (.clipboard, _): "Đoạn chép gần nhất"
         case (.voice, 1): "Nút micro"; case (.voice, 2): "Nút ghi, thời gian"; case (.voice, _): "Nút ghi, sóng âm"
         case (.capture, 1): "Nút máy ảnh"; case (.capture, 2): "Chụp vùng"; case (.capture, _): "Chụp vùng, cả màn hình, quay"
-        case (.quota, 1): "Vòng ngoài Claude, vòng trong Codex"; case (.quota, 2): "Hai vòng phần trăm"; case (.quota, 3): "Hai thanh phần trăm"; case (.quota, _): "Phần trăm, giờ làm mới"
+        case (.quota, 1): "Hai vòng nhỏ"; case (.quota, 2): "Hai vòng phần trăm"; case (.quota, 3): "Hai thanh phần trăm"; case (.quota, _): "Phần trăm, giờ làm mới"
         case (.pet, 1): "Chân dung"; case (.pet, 2): "Tên, tâm trạng"; case (.pet, _): "Tâm trạng, độ no, độ vui"
         }
     }

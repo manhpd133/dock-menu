@@ -126,4 +126,4 @@ Biểu tượng vẽ ở cỡ vừa đủ cho lúc phồng to nhất (`Apps.side
 
 ## Hạn mức AI
 
-`Sources/Quota.swift`. Codex: `codex app-server`, gọi `account/rateLimits/read`. Claude: `claude -p /usage --output-format json`, đọc các dòng "Current session" và "Current week"; đây là chữ cho người đọc nên có thể đổi theo bản Claude Code. Không đọc file đăng nhập hay Keychain. Hỏi mười phút một lần khi thẻ ở trên dock. `BEN_QUOTA=1` dùng số mẫu.
+`Sources/Quota.swift`. Codex: `codex app-server`, gọi `account/rateLimits/read`. Claude: `claude -p /usage --output-format json`, đọc các dòng "Current session" và "Current week"; đây là chữ cho người đọc nên có thể đổi theo bản Claude Code. Không đọc file đăng nhập hay Keychain. Hỏi mười phút một lần khi thẻ ở trên dock. Chỉ có một dịch vụ thì thẻ hiện phiên 5 giờ và tuần, có cả hai thì mỗi bên một số (`QuotaItem.list`). `BEN_QUOTA=1` dùng số mẫu, `BEN_QUOTA=claude` là máy không có Codex.

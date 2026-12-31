@@ -162,6 +162,7 @@ struct WidgetTab: Seen {
         w.temp = 19.4; w.code = 3; w.hours = (0..<6).map { .init(id: $0, label: "\(14 + $0)h", temp: 20 - Double($0), code: [3, 2, 0, 61, 3, 0][$0], night: $0 > 3) }; w.days = [.init(id: 0, label: "", lo: 14, hi: 22, code: 3, rain: 0)]
         st.cpu = 0.33; st.memUsed = st.memTotal * 0.88; st.diskFree = 40; st.diskTotal = 100; st.history = (0..<40).map { 0.3 + 0.2 * sin(Double($0) * 0.5) + 0.1 * Ben.hash($0) }
         Music.shared.title = "Chuyện đôi ta"; Music.shared.artist = "Emcee L, Muộii"; Music.shared.playing = true; Clipboard.shared.clips = [.init(text: "Gửi báo giá cho khách trước 5 giờ chiều thứ sáu nhé")]
+        Quota.shared.sample()
         let v = VStack(alignment: .leading, spacing: 8) { ForEach(WidgetKind.allCases) { k in HStack(spacing: 6) { ForEach(Array(k.sizes), id: \.self) { n in WidgetTile(kind: k, theme: t, k: 1, span: n).frame(width: WidgetKind.width(n), height: 53) } } } }
             .padding(16).background(id == .ben ? River.colors(River.hour).bottom : t.panel ?? (t.scheme == .light ? Color(white: 0.9) : Color(hex: 0x55626A))).environment(\.colorScheme, t.scheme ?? .light)
         let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }

@@ -419,6 +419,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         check("hạn mức Claude: chưa đăng nhập thì trống", Quota.readClaude("Estimated cost:        $0.0000\nUsage:                 0 input, 0 output").isEmpty)
         let j = try! JSONSerialization.jsonObject(with: Data(#"{"id":2,"result":{"rateLimits":{"primary":{"usedPercent":6,"windowDurationMins":300,"resetsAt":1798875117},"secondary":{"usedPercent":71,"windowDurationMins":10080,"resetsAt":1798975117}}}}"#.utf8)) as! [String: Any], q = Quota.readCodex(j)
         check("hạn mức Codex", q.kind == .ok && q.windows.map(\.name) == ["Phiên 5 giờ", "Tuần này"] && q.tight(now)?.used == 71 && q.tight(Date(timeIntervalSince1970: 1_799_000_000)) == nil)
+        let y = Quota.readClaude("Current session: 19% used · resets Dec 31 at 6:40pm \(z)\nCurrent week (all models): 59% used · resets Jan 3, 2027 at 6am \(z)", now: now)
+        check("hạn mức Claude: ngày có kèm năm", y.map(\.resets) == [c.date(from: DateComponents(year: 2026, month: 12, day: 31, hour: 18, minute: 40)), c.date(from: DateComponents(year: 2027, month: 1, day: 3, hour: 6))])
+        let one: [QuotaService: QuotaState] = [.claude: .init(kind: .ok, windows: y), .codex: .init(kind: .missing)], two: [QuotaService: QuotaState] = [.claude: .init(kind: .ok, windows: y), .codex: q]
+        check("hạn mức: không dùng Codex thì hiện phiên 5 giờ và tuần", QuotaItem.list(one, now).map(\.short) == ["5 giờ", "Tuần"] && QuotaItem.list(one, now).map { $0.window?.used } == [19, 59])
+        check("hạn mức: hết phiên thì về 0", QuotaItem.list(one, now + 7 * 3600).first?.window?.used == 0)
+        check("hạn mức: dùng cả hai thì mỗi bên một số", QuotaItem.list(two, now).map(\.short) == ["Claude", "Codex"] && QuotaItem.list(two, now).map { $0.window?.used } == [59, 71])
         check("hạn mức Codex: chưa đăng nhập", Quota.readCodex(["error": ["message": "Not logged in"]]).kind == .signedOut)
     }
     private func paceTest(_ check: (String, Bool) -> Void) {

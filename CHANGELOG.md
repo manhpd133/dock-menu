@@ -2,6 +2,11 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/manhpd133/dock-menu/releases).
 
+## 1.6 (31/12/2026)
+
+- Hạn mức AI: máy chỉ dùng Claude (hoặc chỉ dùng Codex) thì thẻ hiện cả phiên 5 giờ lẫn tuần của bên đó, không để trống nửa thẻ. Trước đây thẻ chỉ hiện số cao hơn trong hai số.
+- Đọc đúng giờ làm mới của tuần khi ngày có kèm năm.
+
 ## 1.5 (31/12/2026)
 
 - Các bản từ 1.5 ký bằng cùng một chứng chỉ, nên quyền đã cấp (Trợ năng, Ghi màn hình, micro) được giữ khi lên bản mới.
