@@ -164,6 +164,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let t = env["BEN_MENU"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let c = self.docks.first, let s = c.slot(id: t) { c.panel.contentView?.rightMouseDown(with: NSEvent.mouseEvent(with: .rightMouseDown, location: CGPoint(x: s.x + s.w / 2, y: 35), modifierFlags: [], timestamp: 0, windowNumber: c.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) } } }
         // Đo bộ nhớ khi mở Cài đặt, đi qua mọi mục rồi đóng, lặp nhiều vòng.
         if let n = env["BEN_SETMEM"].flatMap({ Int($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.settingsMem(n) } }
+        // Xem thử lời nhắc hạn mức: 20, 5, ve (dùng lại được), tuan.
+        if let t = env["BEN_NHAC"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { Nhacker.shared.sample(t) } }
         if let t = env["BEN_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.debugOpen(t) } }
     }
     /// Đang quay hay ghi âm mà thoát thì chốt tệp xong mới thoát.
@@ -224,6 +226,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let w = DispatchWorkItem { [weak self] in guard let self else { return }; self.hop = nil
             if let t = self.target(NSEvent.mouseLocation), Self.id(t) == Self.id(s) { self.move(to: t); self.docks.first?.pointer(NSEvent.mouseLocation) } }      // vẫn còn ở mép thì mới sang, lướt qua thì thôi
         hop = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
+    }
+    /// Dock đang hiện ở màn này thì thú đứng trên dock, không thì đứng ở mép màn hình.
+    func dockTop(on s: NSScreen) -> Double { docks.first { Self.id($0.screen) == Self.id(s) && $0.state.reveal > 0.5 && !$0.hiddenNow }.map { DockController.margin + $0.state.height } ?? 0 }
+    func openQuota() {
+        guard let c = docks.first(where: { $0.screen.frame.contains(NSEvent.mouseLocation) }) ?? docks.first, let s = c.slot(id: "w:quota") else { return }
+        Popup.shared.show(.widget(.quota), c, s)
     }
     func move(to s: NSScreen) { host = Self.id(s); buildDocks(); docks.first?.summon(); purgeSoon() }      // hai màn khác cỡ thì ảnh vẽ sẵn của màn cũ thành thừa
     /// Những phần cấu hình làm đổi bố cục dock.
@@ -408,7 +416,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         s.ws.widgets = [.music, .pet]; s.ws.spans = nil; c.rebuild()
         let l = [(17, 2, 2026), (6, 2, 2027), (25, 7, 2025), (31, 12, 2026)].map { Lunar.of(day: $0.0, month: $0.1, year: $0.2) }
         check("âm lịch: Tết 2026, Tết 2027, tháng sáu nhuận, hôm 31/12/2026", l.map { "\($0.day)/\($0.month)\($0.leap ? "n" : "")" } == ["1/1", "1/1", "1/6n", "23/11"])
-        quotaTest(check); paceTest(check); steadyTest(c, check)
+        quotaTest(check); nhacTest(check); paceTest(check); steadyTest(c, check)
     }
     private func quotaTest(_ check: (String, Bool) -> Void) {
         var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Saigon")!
@@ -426,6 +434,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         check("hạn mức: hết phiên thì về 0", QuotaItem.list(one, now + 7 * 3600).first?.window?.used == 0)
         check("hạn mức: dùng cả hai thì mỗi bên một số", QuotaItem.list(two, now).map(\.short) == ["Claude", "Codex"] && QuotaItem.list(two, now).map { $0.window?.used } == [59, 71])
         check("hạn mức Codex: chưa đăng nhập", Quota.readCodex(["error": ["message": "Not logged in"]]).kind == .signedOut)
+    }
+    private func nhacTest(_ check: (String, Bool) -> Void) {
+        let n = Date(), end = n + 9000, week = n + 300_000
+        func st(_ a: Double, _ b: Double, _ r: Date? = nil) -> [QuotaService: QuotaState] { [.claude: .init(kind: .ok, windows: [.init(name: "Phiên 5 giờ", used: a, resets: r ?? end), .init(name: "Tuần này", used: b, resets: week)], at: n), .codex: .init(kind: .missing)] }
+        var m: [String: NhacMark] = [:]; func go(_ s: [QuotaService: QuotaState], _ t: Date) -> [Nhac.Kind] { Nhac.step(s, &m, t) { _ in nil }.map(\.kind) }
+        check("nhắc: chưa tới 80% thì im", go(st(79, 40), n) == [] && m.isEmpty)
+        check("nhắc: 80% nhắc một lần", go(st(81, 40), n) == [.low] && go(st(84, 40, end + 60), n) == [])
+        check("nhắc: 95% nhắc lần nữa", go(st(96, 40), n) == [.last] && go(st(99, 40), n) == [])
+        check("nhắc: có lại hạn mức", go(st(2, 40, end + 18000), end + 60) == [.back] && m.isEmpty)
+        _ = go(st(97, 40), n); check("nhắc: tuần cũng cạn thì không báo dùng lại được", go(st(2, 97, end + 18000), end + 60) == [.last])
+        m = [:]; check("nhắc: sắp làm mới thì thôi", go(st(96, 40, n + 500), n) == [])
+        m = [:]; _ = go(st(85, 40), n); check("nhắc: mới 80% thì làm mới xong không báo", go(st(1, 40, end + 18000), end + 60) == [])
+        let p: [(at: Date, used: Double)] = [(n - 1200, 70), (n - 600, 75), (n, 80)], e = Nhac.eta(p)
+        check("nhắc: đoán giờ hết", e.map { abs($0.timeIntervalSince(n) - 2400) < 1 } == true && Nhac.eta([(n - 120, 70), (n, 80)]) == nil && Nhac.eta([(n - 1200, 80), (n, 80)]) == nil)
+        let w = QuotaWindow(name: "Phiên 5 giờ", used: 80, resets: end), o = QuotaWindow(name: "Tuần này, Sonnet", used: 100, resets: week)
+        check("nhắc: câu chữ", Nhac.title(.claude, w) == "Claude còn 20% phiên này" && Nhac.title(.claude, o) == "Claude hết hạn mức tuần này, Sonnet" && Nhac.note(w, n + 600, n).hasPrefix("Khoảng 10 phút") && Nhac.note(w, end + 60, n).contains("đủ dùng") && Nhac.note(w, nil, n).contains("còn 2 giờ 30 phút"))
     }
     private func paceTest(_ check: (String, Bool) -> Void) {
         var p = Pace(), t = 0.0; for _ in 0..<400 { t += 0.0166; p.tick(0.0166, t, mode: .auto) }; check("máy kịp thì giữ 60 hình", !p.half)

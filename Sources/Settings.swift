@@ -103,6 +103,9 @@ struct DockTab: Seen {
         Form {
             Section { ReplaceToggle(); LoginToggle() }
             Section {
+                Toggle(isOn: $s.config.quotaWarn) { Text("Nhắc khi hạn mức AI sắp hết"); Text("Thú nuôi ló lên ở mép dưới khi Claude hoặc Codex còn 20%, còn 5%, và khi dùng lại được. Cần có thẻ Hạn mức AI trên dock.") }
+            }
+            Section {
                 Picker(selection: $s.config.hideMode) { ForEach(HideMode.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text("Ẩn hiện"); Text(s.config.hideMode.detail) }
                 if s.config.hideMode == .always { RoomRow() }
                 Picker(selection: $s.config.smooth) { ForEach(Smooth.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text("Độ mượt của cảnh"); Text("Tự động là 60 hình một giây, riêng máy Intel chạy không kịp thì xuống 30 cho đều.") }

@@ -66,10 +66,13 @@ struct QuotaItem: Identifiable {
     @ObservationIgnored private let demo = ProcessInfo.processInfo.environment["BEN_QUOTA"]
     subscript(_ s: QuotaService) -> QuotaState { state[s] ?? QuotaState() }
 
-    /// Gọi mỗi nửa phút khi thẻ đang ở trên dock. Hỏi mười phút một lần, hoặc ngay khi vừa tới giờ làm mới.
+    /// Gọi mỗi nửa phút khi thẻ đang ở trên dock. Hỏi mười phút một lần, đã dùng từ 70% thì ba phút, hoặc ngay khi vừa tới giờ làm mới.
     func tick() {
         let now = Date(), due = state.values.contains { $0.at < now.addingTimeInterval(-60) && $0.windows.contains { $0.stale(now) } }
-        if now.timeIntervalSince(last) > 600 || due && now.timeIntervalSince(last) > 60 { refresh() }
+        // Sắp hết thì hỏi dày hơn để nhắc kịp.
+        let hot = state.values.contains { $0.windows.contains { $0.used >= 70 && $0.used < 100 && !$0.stale(now) } }
+        if now.timeIntervalSince(last) > (hot ? 180 : 600) || due && now.timeIntervalSince(last) > 60 { refresh() }
+        Nhacker.shared.pump()
     }
     func opened() { if Date().timeIntervalSince(last) > 60 { refresh() } }
     func refresh() {
@@ -85,7 +88,7 @@ struct QuotaItem: Identifiable {
                 self.state[s] = r
             }
         } }
-        g.notify(queue: .main) { self.busy = false }
+        g.notify(queue: .main) { self.busy = false; Nhacker.shared.check(self.state) }
     }
     func sample() {
         let n = Date()

@@ -93,6 +93,9 @@ struct Config: Codable {
     var petSize = 1.0
     var petsHidden = false
     var addedPet = false
+    var quotaWarn = true       // thú nuôi nhắc khi hạn mức AI sắp hết
+    var quotaMarks: [String: NhacMark] = [:]
+    var quotaTurn = 0          // tới lượt con nào ra nhắc
 }
 
 @Observable final class Store {

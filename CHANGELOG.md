@@ -2,6 +2,11 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/manhpd133/dock-menu/releases).
 
+## 1.7 (31/12/2026)
+
+- Thú nuôi ló lên ở mép dưới để nhắc khi hạn mức Claude hoặc Codex còn 20%, còn 5%, và khi dùng lại được sau lúc cạn. Có đoán giờ hết theo tốc độ dùng gần đây. Bấm vào để mở bảng Hạn mức AI.
+- Mỗi mốc chỉ nhắc một lần. Đang quay, ghi âm, hẹn giờ tập trung hoặc rời máy thì đợi xong mới nhắc. Tắt được trong Cài đặt, mục Dock.
+
 ## 1.6 (31/12/2026)
 
 - Hạn mức AI: máy chỉ dùng Claude (hoặc chỉ dùng Codex) thì thẻ hiện cả phiên 5 giờ lẫn tuần của bên đó, không để trống nửa thẻ. Trước đây thẻ chỉ hiện số cao hơn trong hai số.
