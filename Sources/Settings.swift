@@ -103,7 +103,7 @@ struct DockTab: View {
             Section {
                 Picker(selection: $s.config.hideMode) { ForEach(HideMode.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text("Ẩn hiện"); Text(s.config.hideMode.detail) }
                 if s.config.hideMode == .always { RoomRow() }
-                Toggle("Hiện trên mọi màn hình", isOn: $s.config.allScreens)
+                Toggle(isOn: $s.config.allScreens) { Text("Hiện trên mọi màn hình"); Text("Khi tắt, dock đi theo bạn: đưa chuột xuống mép dưới màn nào thì dock sang màn đó.") }
                 Toggle("Hiện ứng dụng đang mở chưa ghim", isOn: $s.config.showOtherRunning)
             }
             Section {

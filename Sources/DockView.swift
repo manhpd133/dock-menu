@@ -197,6 +197,7 @@ struct SlotView: View {
         Image(nsImage: theme.pixel ? Apps.shared.pixelated(i) : i).resizable().interpolation(theme.pixel ? .none : .high)
             .saturation(theme.icon == .mono && state.hovered != slot.id ? 0 : 1)
             .frame(width: slot.icon, height: slot.icon)
+            .colorMultiply(state.pressed == slot.id ? Color(white: 0.5) : .white)
             .scaleEffect(state.dropOn == slot.id ? 1.14 : 1, anchor: .bottom)
             .opacity(dim ? 0.5 : 1)
             .padding(.bottom, bottomPad + (state.bounce[slot.id] ?? 0))

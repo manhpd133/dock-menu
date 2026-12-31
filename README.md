@@ -41,7 +41,7 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy.
 | Screen Recording | Chụp, quay màn hình, ghi tiếng của máy |
 | Microphone | Ghi âm, quay video kèm tiếng |
 | Calendar | Hiện sự kiện kế tiếp |
-| Automation | Điều khiển Spotify, Apple Music, VLC, QuickTime, đọc tên bài từ tab nhạc và video trong trình duyệt, dọn Thùng rác |
+| Automation | Điều khiển Spotify, Apple Music, VLC, QuickTime, đọc tên bài từ tab nhạc và video trong trình duyệt, dọn Thùng rác, đặt app mở khi đăng nhập |
 
 ## Dữ liệu của bạn
 

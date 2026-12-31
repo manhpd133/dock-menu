@@ -2,6 +2,24 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/kiichingo/dock-studio/releases).
 
+## Chưa phát hành
+
+**Menu chuột phải giống Dock của macOS hơn**
+
+- Tệp, thư mục, dự án mở gần đây nằm ngay đầu menu, tối đa 10 mục, với các app có menu Mở gần đây (app phải đang chạy).
+- Biểu tượng tối đi khi menu của nó đang mở.
+- Thêm Hiện tất cả cửa sổ, Mở khi đăng nhập, và Ẩn các app khác (giữ Option).
+- Danh sách cửa sổ có dấu tích ở cửa sổ đang dùng, hình thoi ở cửa sổ đã thu nhỏ. Tên cửa sổ hiện dài hơn.
+- Menu nằm sát ngay trên biểu tượng. Biểu tượng giữ nguyên độ phồng khi menu đang mở, dock không co giật nữa.
+
+**Dùng nhiều màn hình**
+
+- Đưa chuột xuống mép dưới màn nào thì dock sang màn đó, như Dock của macOS. Muốn dock có mặt cùng lúc ở mọi màn thì bật Hiện trên mọi màn hình trong Cài đặt, mục Dock.
+
+**Tốn ít bộ nhớ hơn**
+
+- Với khoảng 25 biểu tượng, bộ nhớ khi dock ẩn giảm từ 59 xuống 45 MB, khi dock hiện từ 91 xuống 72 MB. Biểu tượng vẽ đúng cỡ cần dùng thay vì luôn giữ ảnh lớn.
+
 ## 1.1 (31/12/2026)
 
 **Lịch sử Việt Nam**

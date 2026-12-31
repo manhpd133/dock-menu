@@ -27,7 +27,11 @@ Trò chơi ở `Sources/Play.swift`: thêm một trò thì thêm vào `PlayKind`
 
 ## Menu của từng app
 
-`Sources/AppMenu.swift` đọc thanh menu của app qua quyền Trợ năng, menu con chỉ đọc khi mở tới (`LazyMenu`), bấm bằng `AXPress` sau khi đưa app lên trước. `BEN_LOG=menu` in menu của mọi app đang chạy, không in tên cửa sổ.
+`Sources/AppMenu.swift` đọc thanh menu của app qua quyền Trợ năng, mục Mở gần đây được đưa ra đầu menu (`AppMenu.recents`), menu con khác chỉ đọc khi mở tới (`LazyMenu`), bấm bằng `AXPress` sau khi đưa app lên trước. `BEN_LOG=menu` in menu của mọi app đang chạy, không in tên cửa sổ. `BEN_MENU=<mã ô>` mở menu của một ô để xem hình, ví dụ `BEN_MENU=a:/Applications/Safari.app`; kèm `BEN_MOUSE=<mã ô>` để biểu tượng phồng lên.
+
+"Hiện tất cả cửa sổ" gọi hàm nội bộ `CoreDockSendNotification` của macOS (`Expose`), không có hàm này thì chỉ đưa app lên trước. "Mở khi đăng nhập" đi qua System Events (`LoginItems`), chỉ xin quyền Automation khi bấm.
+
+`BEN_SCREEN=1` đưa dock sang màn phụ đầu tiên (`AppDelegate.move`). `BEN_HOP=30` cho dock đổi màn 30 lần và in bộ nhớ. `BEN_RE=1` rê chuột giả qua cả dock trong 6 giây rồi in nhịp vẽ, khung trễ và độ giãn; chạy kèm `BEN_MOUSE=none`.
 
 ## Cửa sổ nằm giữa cảnh và thú
 
@@ -96,3 +100,7 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 ## Tự cập nhật
 
 `Sources/Update.swift` hỏi bản phát hành mới nhất trên GitHub, tải tệp zip, kiểm chữ ký theo đúng chứng chỉ của bản đang chạy rồi thay app. Bản tự dựng chỉ báo có bản mới, không tự cài. Thử với nguồn giả: `BEN_FEED`, `BEN_UPDATE=xem|cai`, `BEN_IDLE`.
+
+## Bộ nhớ
+
+Biểu tượng vẽ ở cỡ vừa đủ cho lúc phồng to nhất (`Apps.side`), dạng BGRA sRGB để CoreAnimation không chép thêm bản chuyển màu. Đổi theme, cỡ hay màn hình thì `purgeSoon` bỏ ảnh vẽ sẵn cũ. Đo bằng `vmmap -summary <pid>`, dòng Physical footprint. Khi thử chế độ Luôn hiện, đặt `"room" : "none"` trong cấu hình thử, nếu không bản thử sẽ co cửa sổ thật.

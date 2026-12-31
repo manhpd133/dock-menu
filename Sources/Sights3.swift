@@ -179,7 +179,7 @@ extension Pen {
         func stake(_ x: Double, _ n: Int, _ z: Double, _ back: Bool) { let r = (hash(n, 3) - 0.35) * 0.42; g.scoped { l in l.clip(to: box(0, 0, w, top + 3 * k)); Art.put(l, "coc\(n % 4)", Art.cocFrame, x, top + (28 - rise * (0.8 + 0.4 * hash(n, 4))) * k, z * k, alpha: back ? 0.8 : 1, rot: r) { Art.coc($0, n % 4) } }; let u = frac(t * 0.5 + hash(n, 5)); if rise > 3 { g.stroke(oval(x, top + 1.6 * k, (3 + 5 * u) * k, (0.9 + 1.2 * u) * k), with: c(0xF0FFFA, 0.6 * (1 - u)), lineWidth: 0.8 * k) } }
         let A = small ? 0.22 : 0.4, B = small ? 0.86 : 0.9, nS = small ? 7 : 26; for n in 0..<nS where n % 2 == 0 { stake(w * (A + (B - A) * (Double(n) + 0.5 * hash(n, 1)) / Double(nS)), n, 0.8, true) }
         // Thuyền giặc mắc cọc, nghiêng và cháy khi nước xuống
-        for (n, q) in (small ? [(0.56, 0.74, 1.0)] : [(0.53, 0.86, -1.0), (0.665, 1.0, 1), (0.81, 0.88, -1)]).enumerated() { let tilt = q.2 * 0.17 * low, bob = (1 - low) * sin(t * 0.9 + Double(n)), X = q.0 * w, torn = n != 1
+        for (n, q) in ((small ? [(0.56, 0.74, 1)] : [(0.53, 0.86, -1), (0.665, 1, 1), (0.81, 0.88, -1)]) as [(Double, Double, Double)]).enumerated() { let tilt = q.2 * 0.17 * low, bob = (1 - low) * sin(t * 0.9 + Double(n)), X = q.0 * w, torn = n != 1
             g.scoped { l in l.clip(to: box(0, 0, w, top + 3.4 * k)); Art.put(l, "lau\(torn)", Art.lauFrame, X, top + (1.4 + 0.8 * bob - 1.5 * low) * k, q.1 * 0.92 * k, flip: true, rot: tilt + 0.014 * bob) { Art.lau($0, torn) } }; g.fill(oval(X, top + 3 * k, 36 * q.1 * k, 1.3 * k), with: c(0xF0FFFA, 0.34)); if low > 0.35 { let a = min(1, (low - 0.35) * 3); if n != 1 || small { blaze(X + 12 * k, top - 21 * q.1 * k, 0.9 * a) }; blaze(X - 16 * k * q.2, top - 13 * q.1 * k, 0.66 * a, smoke: false) } }
         for n in 0..<nS where n % 2 == 1 { stake(w * (A + (B - A) * (Double(n) + 0.5 * hash(n, 1)) / Double(nS)), n, 0.95, false) }
         if small { return }
@@ -266,7 +266,7 @@ extension Pen {
     func quangtrung() {
         let y = top - 1 * k; range("qt1", 1.1, 46, [0x4A2A3E, 0x8E3A34]); range("qt2", 1.8, 24, [0x3A1E2E, 0x6E2A28]); haze(6, 6, 30, 0xFF9A5A, 0.32); rim(0xFFB05A, 0.5)
         // Đồn giặc bốc cháy
-        let fx = w * (small ? 0.78 : 0.86); halo(fx, y - 16 * k, 92 * k, 0xFF7A2A, 0.42 + 0.06 * sin(t * 9)); put("don", Art.donFrame, fx, y, small ? 0.66 : 1, Art.don); for (n, d) in (small ? [-12.0, 14] : [-34.0, -14, 12, 33]).enumerated() { blaze(fx + d * k, y - [36.0, 13, 22, 36][n] * (small ? 0.6 : 1) * k, [1, 0.8, 0.9, 1.05][n] * (small ? 0.7 : 1)) }
+        let fx = w * (small ? 0.78 : 0.86); halo(fx, y - 16 * k, 92 * k, 0xFF7A2A, 0.42 + 0.06 * sin(t * 9)); put("don", Art.donFrame, fx, y, small ? 0.66 : 1, Art.don); for (n, d) in ((small ? [-12, 14] : [-34, -14, 12, 33]) as [Double]).enumerated() { blaze(fx + d * k, y - [36.0, 13, 22, 36][n] * (small ? 0.6 : 1) * k, [1, 0.8, 0.9, 1.05][n] * (small ? 0.7 : 1)) }
         // Vua Quang Trung thúc voi giữa rừng cờ đào
         let s = small ? (x: w * 0.3, flip: false, a: 1.0) : pace(0.3, 0.5, 60, 0.2), X = s.x, p = t * 2.8
         if !small {

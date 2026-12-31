@@ -55,20 +55,25 @@ import Observation
             if a > 127 { for i in 0..<3 { p[i] = UInt8(min(255, Int(p[i]) * 255 / a)) }; p[3] = 255 } else { p[0] = 0; p[1] = 0; p[2] = 0; p[3] = 0 } } } }
         let out = NSImage(size: NSSize(width: n, height: n)); out.addRepresentation(rep); pixels[ObjectIdentifier(src)] = out; return out
     }
+    @ObservationIgnored private var side = 0
+    private static let export = CommandLine.arguments.contains { $0.hasPrefix("--promo") }
+    /// Cỡ điểm ảnh vừa đủ cho lúc phồng to nhất, làm tròn lên bậc 32 để kéo thanh cỡ không phải vẽ lại liên tục.
+    static func side(_ size: Double, _ zoom: Double, _ scale: Double) -> Int { min(256, max(64, Int((size * zoom * scale / 32).rounded(.up)) * 32)) }
     func icon(_ path: String) -> NSImage {
+        let c = Store.shared.config, n = Self.export ? 256 : Self.side(c.iconSize, c.magnifyOn ? c.magnify : 1, Double(NSScreen.screens.map(\.backingScaleFactor).max() ?? 2))
+        if n != side { side = n; icons = [:]; pixels = [:] }      // `pixels` nhận theo địa chỉ ảnh nên phải bỏ cùng lúc
         if let i = icons[path] { return i }
-        let img = Self.bitmap(NSWorkspace.shared.icon(forFile: path)); icons[path] = img
+        let img = Self.bitmap(NSWorkspace.shared.icon(forFile: path), n); icons[path] = img
         return img
     }
-    /// Vẽ sẵn một bitmap 256 px để phóng to thu nhỏ không phải giải mã lại.
-    static func bitmap(_ src: NSImage) -> NSImage {
-        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 256, pixelsHigh: 256, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return src }
-        rep.size = NSSize(width: 128, height: 128)
+    /// Vẽ sẵn thành bitmap để phóng to thu nhỏ không phải giải mã lại. BGRA sRGB thì CoreAnimation dùng thẳng, không chép thêm bản chuyển màu.
+    static func bitmap(_ src: NSImage, _ n: Int = 256) -> NSImage {
+        guard let c = CGContext(data: nil, width: n, height: n, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return src }
         NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep); NSGraphicsContext.current?.imageInterpolation = .high
-        src.draw(in: NSRect(x: 0, y: 0, width: 128, height: 128))
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false); NSGraphicsContext.current?.imageInterpolation = .high
+        src.draw(in: NSRect(x: 0, y: 0, width: n, height: n))
         NSGraphicsContext.restoreGraphicsState()
-        let out = NSImage(size: rep.size); out.addRepresentation(rep); return out
+        return c.makeImage().map { NSImage(cgImage: $0, size: NSSize(width: 128, height: 128)) } ?? src
     }
     func name(_ path: String) -> String {
         if let n = names[path] { return n }

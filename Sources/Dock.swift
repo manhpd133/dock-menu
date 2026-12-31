@@ -35,6 +35,7 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var frame = 0
     var primary = false     // dock chính, nơi thú ở
     var petHover: String?
+    var pressed: String?    // ô đang mở menu, tối đi như Dock của macOS
     var quiet = false       // đang mở bảng hoặc trình đơn, không hiện nhãn
     @ObservationIgnored let water = Water()
     @ObservationIgnored var time = Double(ProcessInfo.processInfo.environment["BEN_T"] ?? "") ?? 60.0
@@ -58,7 +59,9 @@ final class DockController: NSObject {
     private var inside = false, covered = false, edgeReveal = false
     /// Mission Control đang mở: Dock Studio luôn hiện để che Dock cũ.
     var overview = false { didSet { if overview != oldValue { state.sink = overview ? 4 : 0; wake() } } }
-    var menuOpen = false { didSet { sync() } }
+    /// Menu đang mở thì dock đứng yên như Dock của macOS: icon vẫn phồng, vẫn nằm ngay dưới menu.
+    var menuOpen = false { didSet { if menuOpen, !oldValue { heldAmp = amp }; sync() } }
+    private var heldAmp = 0.0
     var forced: Bool { menuOpen || Popup.shared.owner === self || AppDelegate.shared.windowOpen || dropping || Arranger.shared.kind != nil }
     var holding: PetActor?
     private var dropping = false
@@ -210,6 +213,7 @@ final class DockController: NSObject {
     // MARK: Con trỏ
 
     func pointer(_ s: NSPoint, dragging: Bool = false) {
+        if menuOpen { return }
         let p = CGPoint(x: s.x - panel.frame.minX, y: s.y - panel.frame.minY)
         let onScreen = NSMouseInRect(s, screen.frame.insetBy(dx: -1, dy: -1), false)
         prevMouseX = mouse.x; mouse = p
@@ -255,6 +259,8 @@ final class DockController: NSObject {
         if Pets.shared.game?.kind == .hide, dockRect.insetBy(dx: -20, dy: 0).union(dockRect.offsetBy(dx: 0, dy: 60 * state.k)).contains(p) { return }
         Pets.shared.unhold(); petUntil = 0; edgeReveal = false; wake()
     }
+    /// Vừa được gọi sang màn này: trượt lên từ mép dưới, ở lại một nhịp kể cả khi đang tự ẩn.
+    func summon() { state.reveal = 0; petUntil = CACurrentMediaTime() + 1.5; wake() }
     func sync() { let q = menuOpen || Popup.shared.owner === self; if state.quiet != q { state.quiet = q }; wake() }
     func splash(_ id: String) { if let s = slot(id: id) { state.water.poke((s.x + s.w / 2 - state.x0) / state.total, 1.3, width: 5) }; wake() }
     func launched(_ path: String) { launching["a:" + path] = CACurrentMediaTime(); splash("a:" + path) }
@@ -280,7 +286,7 @@ final class DockController: NSObject {
         let t = l.timestamp, dt = last == 0 ? 1 / 60 : min(0.4, t - last); last = t
         if frames > 1 { worst = max(worst, dt); if dt > 0.025 { slow += 1 } }
         var busy = false
-        let aT = cfg.magnifyOn && inside && state.drag == nil && Arranger.shared.kind == nil && !menuOpen ? 1.0 : 0.0
+        let aT = menuOpen ? heldAmp : cfg.magnifyOn && inside && state.drag == nil && Arranger.shared.kind == nil ? 1.0 : 0.0
         if amp < 0.02 && aT > 0 { mx = mouse.x }
         var moved = false
         if abs(amp - aT) > 0.002 { amp += (aT - amp) * (1 - exp(-dt * 15)); moved = true } else if amp != aT { amp = aT; moved = true }
@@ -376,20 +382,28 @@ final class DockController: NSObject {
         let options = {
             let o = NSMenuItem(title: "Tuỳ chọn", action: nil, keyEquivalent: ""), os = NSMenu(); os.autoenablesItems = false
             if st.ws.apps.contains(path) { os.act("Bỏ khỏi Dock", "pin.slash") { st.ws.apps.removeAll { $0 == path } } } else { os.act("Giữ trong Dock", "pin") { st.ws.apps.append(path) } }
+            var on = false       // làm đúng theo dấu tích đang thấy: chưa tích thì chỉ thêm, không bao giờ xoá
+            let login = os.act("Mở khi đăng nhập", "power") { LoginItems.set(path, !on) }; LoginItems.has(path) { on = $0; login.state = $0 ? .on : .off }
             os.act("Hiện trong Finder", "folder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
             o.submenu = os; m.addItem(o)
         }
         guard let r = Apps.shared.info(path) else { m.act("Mở", nil) { self.launched(path); Apps.shared.open(path) }; line(); options(); return }
-        for (t, w) in Apps.shared.windows(r.pid).prefix(12) { m.act(t.count > 48 ? String(t.prefix(47)) + "…" : t, "macwindow") {
+        let tops = AppMenu.tops(r.pid), file = tops.count > 1 ? AppMenu.items(tops[1].menu) : []
+        for x in AppMenu.recents(file) { let i = m.act(x.title.count > 60 ? String(x.title.prefix(59)) + "…" : x.title, nil) { AppMenu.press(path, x.el) }; i.image = AppMenu.icon(x); i.toolTip = x.path }
+        line()
+        for (t, w) in Apps.shared.windows(r.pid).prefix(12) { let i = m.act(t.count > 60 ? String(t.prefix(59)) + "…" : t, "macwindow") {
             AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse); AXUIElementPerformAction(w, kAXRaiseAction as CFString)
-            Apps.shared.app(path)?.activate() } }
+            Apps.shared.app(path)?.activate() }
+            // Như Dock của macOS: dấu tích là cửa sổ đang dùng, hình thoi là cửa sổ đã thu nhỏ.
+            if Apps.ax(w, kAXMinimizedAttribute) ?? false { i.mixedStateImage = NSImage(systemSymbolName: "diamond.fill", accessibilityDescription: "Đã thu nhỏ")?.withSymbolConfiguration(.init(pointSize: 7, weight: .regular)); i.state = .mixed }
+            else if Apps.ax(w, kAXMainAttribute) ?? false { i.state = .on }
+        }
         let u = Music.shared
         if u.hasTrack, u.source?.id == Apps.shared.app(path)?.bundleIdentifier {
             line(); m.act(u.playing ? "Tạm dừng" : "Phát", u.playing ? "pause.fill" : "play.fill") { u.command("playpause") }
             m.act("Bài tiếp", "forward.end.fill") { u.command("next track") }; m.act("Bài trước", "backward.end.fill") { u.command("previous track") }
         }
-        let tops = AppMenu.tops(r.pid)
-        if tops.count > 1 { line(); for c in AppMenu.quick(AppMenu.items(tops[1].menu)) { AppMenu.add(c, to: m, path) } }
+        if !file.isEmpty { line(); for c in AppMenu.quick(file) { AppMenu.add(c, to: m, path) } }
         if !tops.isEmpty {
             line(); let i = NSMenuItem(title: "Tất cả lệnh", action: nil, keyEquivalent: ""), all = NSMenu(); all.autoenablesItems = false
             for t in tops { let x = NSMenuItem(title: t.title, action: nil, keyEquivalent: ""); x.submenu = LazyMenu { AppMenu.fill($0, t.menu, path) }; all.addItem(x) }
@@ -398,11 +412,14 @@ final class DockController: NSObject {
         } else if !AXIsProcessTrusted() { line(); m.act("Cho phép đọc menu của app…", nil) { openPrivacy("Accessibility") } }
         line(); options()
         if path != Store.finder {
-            line(); m.act(r.hidden ? "Hiện lại" : "Ẩn", nil) { let a = Apps.shared.app(path); _ = r.hidden ? a?.unhide() : a?.hide() }
+            line(); m.act("Hiện tất cả cửa sổ", nil) { Expose.show(path) }
+            m.act(r.hidden ? "Hiện lại" : "Ẩn", nil) { let a = Apps.shared.app(path); _ = r.hidden ? a?.unhide() : a?.hide() }
+            let o = m.act("Ẩn các app khác", nil) { let a = Apps.shared.app(path); a?.unhide(); a?.activate(); for x in NSWorkspace.shared.runningApplications where x.activationPolicy == .regular && x.processIdentifier != r.pid { x.hide() } }
+            o.isAlternate = true; o.keyEquivalentModifierMask = .option
             m.act("Thoát", nil) { Apps.shared.app(path)?.terminate() }
             let f = m.act("Buộc thoát", nil) { Apps.shared.app(path)?.forceTerminate() }
             f.isAlternate = true; f.keyEquivalentModifierMask = .option
-        }
+        } else { line(); m.act("Hiện tất cả cửa sổ", nil) { Expose.show(path) } }
     }
 
     func menu(_ s: Slot?) -> NSMenu {
@@ -530,6 +547,34 @@ final class DockController: NSObject {
     }
 }
 
+/// "Hiện tất cả cửa sổ" của Dock: đưa app lên trước rồi gọi App Exposé.
+enum Expose {
+    private typealias Send = @convention(c) (CFString, UnsafeMutableRawPointer?) -> Void
+    private static let send: Send? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification").map { unsafeBitCast($0, to: Send.self) }
+    static func show(_ path: String) {
+        let a = Apps.shared.app(path); if a?.isHidden == true { a?.unhide() }; a?.activate()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { send?("com.apple.expose.front.awake" as CFString, nil) }
+    }
+}
+
+/// Danh sách mở khi đăng nhập của macOS, qua System Events. Chỉ xin quyền khi người dùng bấm, không xin lúc mở menu.
+enum LoginItems {
+    private static let id = "com.apple.systemevents"
+    private static func quote(_ p: String) -> String { "\"" + p.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\"" }
+    static func has(_ path: String, _ done: @escaping (Bool) -> Void) {
+        Script.permission(id, ask: false) { guard $0 == 0 else { return }
+            Script.run("tell application id \"\(id)\" to return exists (first login item whose path is \(quote(path)))") { d in if let d { done(d.booleanValue) } } }
+    }
+    static func set(_ path: String, _ on: Bool) {
+        let p = quote(path)
+        Script.run("""
+        tell application id "\(id)"
+        \(on ? "if not (exists (first login item whose path is \(p))) then make login item at end with properties {path:\(p), hidden:false}" : "delete (every login item whose path is \(p))")
+        end tell
+        """) { if $0 == nil { NSSound.beep(); openPrivacy("Automation") } }
+    }
+}
+
 final class ActionItem: NSMenuItem {
     private var run: () -> Void = {}
     convenience init(_ t: String, _ sym: String?, _ r: @escaping () -> Void) {
@@ -592,11 +637,15 @@ final class DockContainer: NSView {
         guard let c else { return }
         Popup.shared.close()
         let a = petAt(pt(e)), s = a == nil ? c.slot(at: pt(e).x) : nil, m = a.map { c.petMenu($0) } ?? c.menu(s)
-        m.update()
-        c.menuOpen = true
-        let x = (s.map { $0.x + $0.w / 2 } ?? pt(e).x) - m.size.width / 2
-        m.popUp(positioning: nil, at: NSPoint(x: x, y: (a.map { $0.ground + $0.y + 56 * Pets.shared.scale($0, c.state.k) } ?? DockController.margin + c.state.height + 8) + m.size.height), in: self)
-        c.menuOpen = false; if AppDelegate.shared.docks.contains(where: { $0 === c }) { c.pointer(NSEvent.mouseLocation) }      // đổi màn hình lúc menu đang mở thì dock này đã bỏ
+        // Mục chỉ hiện khi giữ Option vẫn bị tính vào chiều cao, làm menu lơ lửng xa dock: gỡ ra lúc đo rồi gắn lại.
+        // Không dùng popUp(positioning: mục) vì macOS tô sẵn mục đó, bấm Enter là chạy.
+        let alt = m.items.enumerated().filter { $0.element.isAlternate }; alt.forEach { m.removeItem($0.element) }
+        m.update(); let size = m.size; alt.forEach { m.insertItem($0.element, at: $0.offset) }
+        c.menuOpen = true; c.state.pressed = s?.id
+        let top = DockController.margin + max(c.state.height, s.map { $0.item.isIcon ? 12 * c.state.k + $0.icon : 0 } ?? 0) + 6
+        let x = (s.map { $0.x + $0.w / 2 } ?? pt(e).x) - size.width / 2
+        m.popUp(positioning: nil, at: NSPoint(x: x, y: (a.map { $0.ground + $0.y + 56 * Pets.shared.scale($0, c.state.k) } ?? top) + size.height - 6), in: self)
+        c.menuOpen = false; c.state.pressed = nil; if AppDelegate.shared.docks.contains(where: { $0 === c }) { c.pointer(NSEvent.mouseLocation) }      // đổi màn hình lúc menu đang mở thì dock này đã bỏ
     }
     override func scrollWheel(with e: NSEvent) {
         guard let c else { return }

@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// Menu chuột phải theo từng app: lấy lệnh từ thanh menu của chính app đó qua quyền Trợ năng, bấm vào thì app tự làm.
 /// Menu riêng mà app gửi cho Dock của Apple thì macOS không cho app khác đọc.
@@ -21,12 +22,36 @@ enum AppMenu {
             return Cmd(title: a[0] as? String ?? "", key: a[1] as? String ?? "", enabled: a[2] as? Bool ?? true, marked: (a[3] as? String).map { !$0.isEmpty } ?? false, sub: (a[4] as? [AXUIElement])?.first, el: i)
         }
     }
-    /// Lệnh hay dùng: tạo mới, cửa sổ mới, tab mới và danh sách mở gần đây.
+    /// Lệnh hay dùng: tạo mới, cửa sổ mới, tab mới.
     static func quick(_ items: [Cmd]) -> [Cmd] {
         func low(_ c: Cmd) -> String { c.title.lowercased() }
-        let new = items.filter { c in !c.line && c.enabled && (["N", "T"].contains(c.key.uppercased()) || ["new ", "mới", "tạo ", "cửa sổ mới", "tab mới"].contains { low(c).hasPrefix($0) }) }
-        let recent = items.filter { c in c.sub != nil && ["recent", "gần đây"].contains { low(c).contains($0) } }
-        return Array(new.prefix(5)) + recent.prefix(1)
+        let new = items.filter { c in !c.line && c.enabled && c.sub == nil && (["N", "T"].contains(c.key.uppercased()) || ["new ", "mới", "tạo ", "cửa sổ mới", "tab mới"].contains { low(c).hasPrefix($0) }) }
+        return Array(new.prefix(5))
+    }
+
+    struct Recent { var title: String; var path: String; var file: Bool; var el: AXUIElement }
+    /// Tệp, thư mục mở gần đây, lấy từ menu "Mở gần đây" của app. Danh sách gốc của Dock thì macOS khoá, không đọc được.
+    static func recents(_ items: [Cmd]) -> [Recent] {
+        guard let m = items.first(where: { c in c.sub != nil && ["recent", "gần đây"].contains { c.title.lowercased().contains($0) } })?.sub else { return [] }
+        return pick(self.items(m))
+    }
+    /// Bỏ các nhóm lệnh như Xoá menu, Thêm…, Mở lại tệp vừa đóng. Có cả thư mục lẫn tệp thì tệp đứng trước, như Dock.
+    static func pick(_ all: [Cmd]) -> [Recent] {
+        let command = { (c: Cmd) in let t = c.title.lowercased(); return !c.key.isEmpty || c.sub != nil || t.hasSuffix("…") || t.hasSuffix("...") || ["clear menu", "clear recent", "xoá menu", "xóa menu"].contains { t.hasPrefix($0) } }
+        let groups = all.split(whereSeparator: \.line).map(Array.init).filter { !$0.contains(where: command) }
+        func make(_ c: Cmd, _ later: Bool) -> Recent {
+            // IntelliJ ghi thêm tên nhánh: "~/du-an  [main]".
+            let p = c.title.replacingOccurrences(of: "\\s{2,}\\[[^\\]]*\\]$", with: "", options: .regularExpression), n = p.hasPrefix("~") || p.hasPrefix("/") ? (p as NSString).lastPathComponent : p
+            return Recent(title: n, path: p, file: later || !(n as NSString).pathExtension.isEmpty, el: c.el)
+        }
+        guard let a = groups.first else { return [] }
+        let files = groups.dropFirst().joined().filter(\.enabled).map { make($0, true) }, main = a.filter(\.enabled).map { make($0, false) }
+        let f = files.prefix(max(3, 10 - main.count)); return Array(f) + main.prefix(10 - f.count)
+    }
+    /// Chỉ đoán theo đuôi tên, không đụng vào ổ đĩa để khỏi bị hỏi quyền xem thư mục.
+    static func icon(_ r: Recent) -> NSImage {
+        let i = NSWorkspace.shared.icon(for: r.file ? UTType(filenameExtension: (r.title as NSString).pathExtension) ?? .plainText : .folder).copy() as! NSImage
+        i.size = NSSize(width: 16, height: 16); return i
     }
     static func isSettings(_ c: Cmd) -> Bool { c.key == "," && c.sub == nil && c.enabled }
 

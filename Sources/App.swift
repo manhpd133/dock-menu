@@ -143,6 +143,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if env["BEN_LOG"] == "menu" { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { for r in Apps.shared.running { let t = CACurrentMediaTime(), m = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)); let n = Apps.shared.windows(r.pid).count   // không in tên cửa sổ
             print("MENU", Apps.shared.name(r.path), String(format: "%.0f ms", (CACurrentMediaTime() - t) * 1000), "|", m.items.dropFirst(min(12, n)).map { $0.isSeparatorItem ? "—" : $0.title + ($0.submenu != nil ? " ▸" : "") + ($0.isEnabled ? "" : " (tắt)") }.joined(separator: " · "), "|", (m.items.first { $0.title == "Tất cả lệnh" }?.submenu?.items.map(\.title) ?? []).joined(separator: ",")) }; fflush(stdout) } }
         if let t = env["BEN_PRESS"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let r = Apps.shared.running.first(where: { $0.path.hasSuffix(t) }), let i = self.docks[0].menu(self.docks[0].slot(id: "a:" + r.path)).items.first(where: { $0.title.hasPrefix("New ") }) { print("BAM", i.title); fflush(stdout); _ = i.target?.perform(i.action, with: i) } } }
+        // Rê chuột giả qua cả dock trong 6 giây, in khung trễ và độ giãn của dock: BEN_RE=1, hoặc BEN_RE=<độ cao chuột>
+        if env["BEN_RE"] != nil { DispatchQueue.main.asyncAfter(deadline: .now() + 3) { self.sweep() } }
+        // Đưa dock sang màn thứ mấy để xem hình: BEN_SCREEN=1 là màn phụ đầu tiên.
+        if let i = env["BEN_SCREEN"].flatMap({ Int($0) }), NSScreen.screens.indices.contains(i) { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { self.move(to: NSScreen.screens[i]) } }
+        // Cho dock đổi màn liên tục rồi in bộ nhớ, để tìm chỗ rò: BEN_HOP=30
+        if let n = env["BEN_HOP"].flatMap({ Int($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.hopTest(n) } }
+        // Mở menu chuột phải của một ô để xem hình, ví dụ BEN_MENU=a:/Applications/Safari.app
+        if let t = env["BEN_MENU"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let c = self.docks.first, let s = c.slot(id: t) { c.panel.contentView?.rightMouseDown(with: NSEvent.mouseEvent(with: .rightMouseDown, location: CGPoint(x: s.x + s.w / 2, y: 35), modifierFlags: [], timestamp: 0, windowNumber: c.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) } } }
         if let t = env["BEN_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.debugOpen(t) } }
     }
     /// Đang quay hay ghi âm mà thoát thì chốt tệp xong mới thoát.
@@ -183,7 +191,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func uses(_ k: WidgetKind) -> Bool { Store.shared.ws.widgets.contains(k) || Arranger.shared.editing && k != .clipboard }
     private func refreshWidgets() { if uses(.weather) { Weather.shared.tick() }; if uses(.system) { SystemStats.shared.tick() } }
     let fakeMouse = ProcessInfo.processInfo.environment["BEN_MOUSE"] != nil
-    private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) } }
+    private func moved() { if fakeMouse { return }; let p = NSEvent.mouseLocation; docks.forEach { $0.pointer(p) }; follow(p) }
+
+    // Chỉ hiện một dock thì nó đi theo chuột: đẩy chuột xuống mép dưới màn nào, dock sang màn đó, như Dock của macOS.
+    private var host: CGDirectDisplayID?
+    private var hop: DispatchWorkItem?
+    private static func id(_ s: NSScreen) -> CGDirectDisplayID? { s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+    /// Màn khác có chuột đang chạm mép dưới. Mép giáp với màn nằm bên dưới thì không tính.
+    static func edge(_ p: NSPoint, _ frames: [NSRect]) -> Int? {
+        frames.firstIndex { f in p.x >= f.minX && p.x < f.maxX && p.y >= f.minY - 1 && p.y < f.minY + 2 && !frames.contains { $0 != f && $0.contains(NSPoint(x: p.x, y: f.minY - 4)) } }
+    }
+    private func target(_ p: NSPoint) -> NSScreen? {
+        guard !Store.shared.config.allScreens, let c = docks.first, !c.forced, !c.overview, c.holding == nil, c.state.drag == nil, NSEvent.pressedMouseButtons == 0 else { return nil }
+        let all = NSScreen.screens; return Self.edge(p, all.map(\.frame)).map { all[$0] }.flatMap { Self.id($0) == Self.id(c.screen) ? nil : $0 }
+    }
+    private func follow(_ p: NSPoint) {
+        guard let s = target(p) else { hop?.cancel(); hop = nil; return }
+        guard hop == nil else { return }
+        let w = DispatchWorkItem { [weak self] in guard let self else { return }; self.hop = nil
+            if let t = self.target(NSEvent.mouseLocation), Self.id(t) == Self.id(s) { self.move(to: t); self.docks.first?.pointer(NSEvent.mouseLocation) } }      // vẫn còn ở mép thì mới sang, lướt qua thì thôi
+        hop = w; DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: w)
+    }
+    func move(to s: NSScreen) { host = Self.id(s); buildDocks(); docks.first?.summon(); purgeSoon() }      // hai màn khác cỡ thì ảnh vẽ sẵn của màn cũ thành thừa
     /// Những phần cấu hình làm đổi bố cục dock.
     private func key() -> String { let c = Store.shared.config, w = Store.shared.ws; return "\(c.current)|\(c.iconSize)|\(c.magnifyOn)|\(c.magnify)|\(c.showOtherRunning)|\(c.city.name)|\(w.apps)|\(w.folders)|\(w.widgets)|\((w.spans ?? [:]).sorted { $0.key < $1.key })" }
     private func observeRunning() {
@@ -193,7 +222,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     private func buildDocks() {
         Popup.shared.close()
-        let want = Store.shared.config.allScreens ? NSScreen.screens : Array(NSScreen.screens.prefix(1))
+        let want = Store.shared.config.allScreens ? NSScreen.screens : (NSScreen.screens.first { Self.id($0) == host } ?? NSScreen.screens.first).map { [$0] } ?? []      // rút màn phụ ra thì về màn chính
         docks.forEach { $0.close() }
         docks = want.map(DockController.init)
         docks.first?.state.primary = true
@@ -241,6 +270,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             v.mouseDragged(with: ev(.leftMouseDragged, p)); if u >= 1 { t.invalidate(); v.mouseUp(with: ev(.leftMouseUp, p)) }
         }
     }
+    private func sweep() {
+        guard let c = docks.first else { return }
+        let r = c.dockRect, t0 = CACurrentMediaTime(), n0 = c.frames, cpu = clock(); c.worst = 0; c.slow = 0
+        var lo = r.minX, hi = r.maxX, miss = 0, seen = 0
+        Timer.scheduledTimer(withTimeInterval: 1 / 120, repeats: true) { t in
+            let u = (CACurrentMediaTime() - t0) / 6, p = NSPoint(x: r.minX + 6 + (r.width - 12) * (0.5 - 0.5 * cos(u * 4 * .pi)), y: c.panel.frame.minY + max(35, Double(ProcessInfo.processInfo.environment["BEN_RE"] ?? "") ?? 0))
+            c.pointer(p); lo = min(lo, c.dockRect.minX); hi = max(hi, c.dockRect.maxX); seen += 1
+            if let h = c.state.hovered, let s = c.slot(id: h), !(s.x - 1...s.x + s.w + 1).contains(p.x - c.panel.frame.minX) { miss += 1 }
+            if u >= 1 { t.invalidate(); print(String(format: "RE: %.0f khung/giây, chậm nhất %.0f ms, %d khung trễ, CPU %.0f%%, dock giãn %.0f..%.0f (nghỉ %.0f..%.0f, màn %.0f..%.0f), nhãn lệch %d/%d", Double(c.frames - n0) / 6, c.worst * 1000, c.slow, Double(clock() - cpu) / 6e4, lo, hi, r.minX, r.maxX, c.screen.frame.minX, c.screen.frame.maxX, miss, seen)); fflush(stdout) }
+        }
+    }
     /// Giả lập chuột trong chính cửa sổ dock để kiểm tra mà không đụng con trỏ thật.
     private func selfTest() {
         guard let c = docks.first, let v = c.panel.contentView else { return }
@@ -271,7 +311,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         v.mouseDown(with: ev(.leftMouseDown, p)); v.mouseUp(with: ev(.leftMouseUp, p)); check("bấm lần nữa để đóng", !Popup.shared.isOpen)
         check("trình đơn ứng dụng", { let i = c.menu(c.slot(id: "a:" + a[3])).items; return i.contains { $0.submenu?.items.contains { $0.title == "Bỏ khỏi Dock" } == true } && !i.contains { $0.title.contains("Dock Studio") } }())
         let me = AXUIElementCreateApplication(getpid()), cmd = { (t: String, k: String, sub: Bool, on: Bool) in AppMenu.Cmd(title: t, key: k, enabled: on, marked: false, sub: sub ? me : nil, el: me) }
-        check("lọc lệnh hay dùng của app", AppMenu.quick([cmd("New Tab", "T", false, true), cmd("New Window", "N", false, true), cmd("New Note", "", false, false), cmd("", "", false, true), cmd("Open File…", "O", false, true), cmd("Open Recent", "", true, true), cmd("Close Tab", "W", false, true)]).map(\.title) == ["New Tab", "New Window", "Open Recent"])
+        check("lọc lệnh hay dùng của app", AppMenu.quick([cmd("New Tab", "T", false, true), cmd("New Window", "N", false, true), cmd("New Note", "", false, false), cmd("", "", false, true), cmd("Open File…", "O", false, true), cmd("Open Recent", "", true, true), cmd("Close Tab", "W", false, true)]).map(\.title) == ["New Tab", "New Window"])
         let w = s.config.current; HotKeys.onNumber?(1); check("đổi không gian", s.config.current != w); HotKeys.onNext?()
         Focus.shared.start(); Focus.shared.toggle(); let l = Focus.shared.left; check("tạm dừng hẹn giờ", l > 1490 && Focus.shared.paused != nil); Focus.shared.stop()
         s.saveNow(); let d = try? Data(contentsOf: Store.dir.appendingPathComponent("config.json")); check("lưu cấu hình", d.flatMap { try? JSONDecoder().decode(Config.self, from: $0) }?.workspaces == s.config.workspaces)
@@ -365,6 +405,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NotificationCenter.default.removeObserver(o)
         check("dựng lại dock lúc menu đang mở", opened && docks.first != nil && old == nil)      // dock cũ phải được giải phóng thật, nếu không bài này vô nghĩa
     }
+    private func hopTest(_ n: Int, _ i: Int = 0) {
+        if i % 10 == 0 { print("HOP", i, "bộ nhớ \(Self.megabytes()) MB"); fflush(stdout) }
+        guard i < n else { return }
+        let a = NSScreen.screens; move(to: a[(i + 1) % a.count]); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { self.hopTest(n, i + 1) }
+    }
+    private static func megabytes() -> Int { var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint / 1_048_576) }
+    private func recentTest(_ check: (String, Bool) -> Void) {
+        let e = AXUIElementCreateSystemWide(); func c(_ t: String, _ k: String = "") -> AppMenu.Cmd { AppMenu.Cmd(title: t, key: k, enabled: true, marked: false, sub: nil, el: e) }
+        let code = [c("Reopen Closed Editor", "T"), c("")] + (1...12).map { c("~/w/du-an-\($0)") } + [c("")] + (1...5).map { c("~/w/tep-\($0).md") } + [c(""), c("More…", "R"), c(""), c("Clear Recently Opened…")]
+        let a = AppMenu.pick(code); check("mở gần đây: tệp trước, thư mục sau, bỏ lệnh", a.count == 10 && a[0].title == "tep-1.md" && a[0].file && a[3].title == "du-an-1" && !a[3].file)
+        check("mở gần đây: bỏ tên nhánh, bỏ Xoá menu", AppMenu.pick([c("~/w/may chu  [dev/x]"), c("bang.zip"), c(""), c("Clear Menu")]).map(\.title) == ["may chu", "bang.zip"] && AppMenu.pick([c("Clear Menu")]).isEmpty)
+    }
+    private func screenTest(_ check: (String, Bool) -> Void) {
+        let a = NSRect(x: 0, y: 0, width: 100, height: 100), side = NSRect(x: -80, y: 20, width: 80, height: 60), up = NSRect(x: 0, y: 100, width: 100, height: 100)
+        check("nhận ra mép dưới của màn phụ", Self.edge(NSPoint(x: -40, y: 20), [a, side]) == 1 && Self.edge(NSPoint(x: 50, y: 0), [a, side]) == 0 && Self.edge(NSPoint(x: -40, y: 50), [a, side]) == nil)
+        check("mép giáp màn bên dưới thì không tính", Self.edge(NSPoint(x: 50, y: 100), [a, up]) == nil)
+        guard NSScreen.screens.count > 1 else { return }
+        move(to: NSScreen.screens[1]); check("dock sang màn phụ", docks.count == 1 && docks[0].screen == NSScreen.screens[1] && docks[0].panel.frame.minX == NSScreen.screens[1].frame.minX && docks[0].state.primary)
+        move(to: NSScreen.screens[0]); check("dock về màn chính", docks.count == 1 && docks[0].screen == NSScreen.screens[0])
+    }
     /// Dock phải ẩn và hiện đúng ở từng chế độ, kể cả khi Cài đặt đang mở.
     private func hideTest(_ c: DockController, _ check: @escaping (String, Bool) -> Void) {
         let s = Store.shared, f = c.screen.frame, far = NSPoint(x: f.midX, y: f.midY + 100), edge = NSPoint(x: f.midX, y: c.panel.frame.minY + 1)
@@ -411,7 +471,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         ]
         func run(_ i: Int) {
             if c.panel.frame.minY != f.minY { print("MEP", c.panel.frame.minY, c.screen.visibleFrame.minY) }
-            guard i < steps.count else { t.close(); self.settings?.close(); self.buildDocks(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.menuTest(check); print("HET"); fflush(stdout) }; return }
+            guard i < steps.count else { t.close(); self.settings?.close(); self.buildDocks(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.menuTest(check); self.recentTest(check); self.screenTest(check); print("HET"); fflush(stdout) }; return }
             steps[i].1(); DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) { if !steps[i].0.isEmpty { let ok = steps[i].2(); check(steps[i].0, ok); if !ok { print("  VI SAO", c.why, "chào:", self.welcome?.isVisible as Any) } }; run(i + 1) }
         }
         run(0)
@@ -419,7 +479,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Chạy dồn: đổi hết theme, cỡ, mục cài đặt, không gian; in bộ nhớ trước và sau.
     private func soak() {
         guard let c = docks.first else { return }
-        func mb() -> Int { var i = task_vm_info_data_t(), n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / 4); _ = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) } }; return Int(i.phys_footprint / 1_048_576) }
+        func mb() -> Int { Self.megabytes() }
         let s = Store.shared, all = Theme.list.map(\.id), t0 = mb(); var i = 0, top = 0
         let keep = s.config.theme; func round(_ r: Int) {
             guard r < 3 else { settings?.close(); s.config.theme = keep; s.config.iconSize = 46; DispatchQueue.main.asyncAfter(deadline: .now() + 4) { print("bộ nhớ đầu \(t0) MB, cao nhất \(top) MB, cuối \(mb()) MB, theme đã qua \(i)"); fflush(stdout) }; return }

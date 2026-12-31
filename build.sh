@@ -25,7 +25,7 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
-<key>NSAppleEventsUsageDescription</key><string>Dock Studio cần quyền này để xem bài đang phát, điều khiển trình phát và dọn Thùng rác.</string>
+<key>NSAppleEventsUsageDescription</key><string>Dock Studio cần quyền này để xem bài đang phát, điều khiển trình phát, dọn Thùng rác và đặt app mở khi đăng nhập.</string>
 <key>NSMicrophoneUsageDescription</key><string>Dock Studio dùng micro khi bạn bấm ghi âm hoặc quay video kèm micro.</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>Dock Studio hiện sự kiện kế tiếp của bạn trên dock.</string>
 <key>NSDownloadsFolderUsageDescription</key><string>Dock Studio hiện các tệp mới nhất trong thư mục này.</string>
