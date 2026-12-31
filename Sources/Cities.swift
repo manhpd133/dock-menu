@@ -5,6 +5,7 @@ import SwiftUI
 
 extension Ink {
     private static var svgs: [String: NSImage] = [:]
+    static func purgeCast() { svgs = [:] }
     /// Hình Fluent Emoji trong gói app, quay mặt sang trái. Chân chạm y = 0, tâm ở x = 0, cao `size`.
     func cast(_ n: String, _ size: Double, foot: Double = 1, hue: Double = 0, tone: UInt32? = nil, _ amount: Double = 1) {
         let im = Ink.svgs[n] ?? { let m = Bundle.main.resourceURL.flatMap { NSImage(contentsOf: $0.appendingPathComponent("cast/\(n).svg")) } ?? NSImage(); Ink.svgs[n] = m; return m }()

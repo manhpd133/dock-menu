@@ -6,11 +6,13 @@ enum Tab: String, CaseIterable, Identifiable { case look, dock, widgets, workspa
     var title: String { switch self { case .look: "Giao diện"; case .dock: "Dock"; case .widgets: "Tiện ích"; case .workspaces: "Không gian"; case .general: "Chung" } }
     var symbol: String { switch self { case .look: "paintpalette"; case .dock: "dock.rectangle"; case .widgets: "square.grid.2x2"; case .workspaces: "square.stack"; case .general: "gearshape" } }
 }
-@Observable final class SettingsNav { var tab: Tab? = .look }
+@Observable final class SettingsNav { var tab: Tab? = .look; var live = true }
 
 struct SettingsView: Seen {
     @Bindable var nav: SettingsNav
-    var seen: some View {
+    /// Đóng cửa sổ thì bỏ hết nội dung trước. AppKit còn giữ khung điều hướng một lúc lâu, để nguyên thì nó giữ theo mọi hình xem trước.
+    var seen: some View { if nav.live { split } else { Color.clear } }
+    private var split: some View {
         NavigationSplitView {
             List(Tab.allCases, selection: $nav.tab) { Label($0.title, systemImage: $0.symbol).tag($0) }.navigationSplitViewColumnWidth(170)
         } detail: {

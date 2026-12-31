@@ -27,8 +27,8 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleExecutable</key><string>Ben</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.4</string>
-<key>CFBundleVersion</key><string>15</string>
+<key>CFBundleShortVersionString</key><string>1.5</string>
+<key>CFBundleVersion</key><string>16</string>
 <key>CFBundleDevelopmentRegion</key><string>vi</string>
 <key>LSMinimumSystemVersion</key><string>$MIN</string>
 <key>LSMinimumSystemVersionByArchitecture</key><dict><key>arm64</key><string>14.0</string><key>x86_64</key><string>$MIN</string></dict>
@@ -54,8 +54,22 @@ fi
 cp $OUT/AppIcon.icns "$APP/Contents/Resources/"
 cp Assets/shortcut/nhap-ghi-am.shortcut "$APP/Contents/Resources/"; cp -R Assets/pets "$APP/Contents/Resources/"; cp -R Assets/cast "$APP/Contents/Resources/"; cp Assets/fluent/LICENSE.txt "$APP/Contents/Resources/pets/LICENSE-fluent-emoji.txt"
 xattr -cr "$APP"
-# Ký bằng chứng chỉ có sẵn thì quyền đã cấp (Trợ năng, quay màn hình, micro) còn nguyên sau mỗi lần cài.
-ID=${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')}
+# Ký bằng cùng một chứng chỉ thì quyền đã cấp (Trợ năng, quay màn hình, micro) còn nguyên sau mỗi lần cài, và app tự cập nhật được.
+# Chứng chỉ phát hành nằm ở Keychain riêng, mật khẩu trong tệp "password" cạnh nó. Không có thì dùng Apple Development, không có nữa thì ký tạm.
+# SIGN_ID=- để ký tạm.
+KD="$HOME/Library/Application Support/Dock Studio Signing"; KC="$KD/signing.keychain-db"
+if [[ -z $SIGN_ID && -f $KC ]]; then
+  # codesign chỉ tìm khoá trong danh sách Keychain của tài khoản: thêm vào lúc ký, xong trả lại như cũ.
+  old=(${(f)"$(security list-keychains -d user | sed -E 's/^ *"(.*)"$/\1/')"})
+  trap 'security list-keychains -d user -s $old; security lock-keychain "$KC"' EXIT
+  security list-keychains -d user -s $old "$KC"
+  security unlock-keychain -p "$(<"$KD/password")" "$KC"
+  ID=$(security find-identity -p codesigning "$KC" | awk '/"Dock Studio Signing"/ {print $2; exit}')
+  [[ -n $ID ]] || { echo "Không thấy chứng chỉ trong $KC"; exit 1 }
+else
+  ID=${SIGN_ID:-$(security find-identity -v -p codesigning | awk '/Apple Development/ {print $2; exit}')}
+  [[ ${ID:--} != - ]] || echo "Chú ý: ký tạm, đừng phát hành bản này. Cài xong phải cấp lại quyền, và app không tự cập nhật được."
+fi
 codesign --force --timestamp=none --sign "${ID:--}" "$APP"
 echo "Xong: $APP"
 if [[ $1 == install ]]; then

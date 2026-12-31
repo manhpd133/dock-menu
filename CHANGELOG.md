@@ -2,6 +2,13 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/manhpd133/dock-menu/releases).
 
+## 1.5 (31/12/2026)
+
+- Các bản từ 1.5 ký bằng cùng một chứng chỉ, nên quyền đã cấp (Trợ năng, Ghi màn hình, micro) được giữ khi lên bản mới.
+- App tự tải và tự cài bản mới khi bạn rời máy vài phút. Tắt được trong Cài đặt, mục Chung.
+- Đóng cửa sổ Cài đặt thì app bỏ các hình xem trước, bớt giữ bộ nhớ.
+- Lên 1.5 từ bản cũ hơn thì phải tải tay và cấp lại quyền một lần cuối: trong System Settings > Privacy & Security > Accessibility, xoá dòng Dock Studio cũ bằng nút trừ rồi thêm lại.
+
 ## 1.4 (31/12/2026)
 
 - Chạy được trên máy đời cũ hơn: chip Intel từ macOS 12.3 Monterey, chip Apple từ macOS 14 Sonoma. Bản 1.3 chỉ chạy trên chip Apple với macOS 26.

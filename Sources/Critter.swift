@@ -141,7 +141,7 @@ struct Pose {
 enum PetArt {
     struct Part { var img: Image; var box: CGRect }
     private static var cache: [String: Part?] = [:]
-    static func purge() { cache = [:] }
+    static func purge() { cache = [:]; svg = [:] }
     private static var svg: [String: NSImage] = [:]
     static let levels: [Double] = [3, 4.5, 7, 11]
     static func get(_ kind: PetKind, _ name: String, _ res: Double) -> Part? {

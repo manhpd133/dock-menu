@@ -2,3 +2,6 @@
 build/
 dist/
 *.zip
+*.p12
+*.pem
+*.keychain-db

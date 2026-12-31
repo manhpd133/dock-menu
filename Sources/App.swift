@@ -162,6 +162,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if let n = env["BEN_HOP"].flatMap({ Int($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + 4) { self.hopTest(n) } }
         // Mở menu chuột phải của một ô để xem hình, ví dụ BEN_MENU=a:/Applications/Safari.app
         if let t = env["BEN_MENU"] { DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if let c = self.docks.first, let s = c.slot(id: t) { c.panel.contentView?.rightMouseDown(with: NSEvent.mouseEvent(with: .rightMouseDown, location: CGPoint(x: s.x + s.w / 2, y: 35), modifierFlags: [], timestamp: 0, windowNumber: c.panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!) } } }
+        // Đo bộ nhớ khi mở Cài đặt, đi qua mọi mục rồi đóng, lặp nhiều vòng.
+        if let n = env["BEN_SETMEM"].flatMap({ Int($0) }) { DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.settingsMem(n) } }
         if let t = env["BEN_OPEN"] { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { self.debugOpen(t) } }
     }
     /// Đang quay hay ghi âm mà thoát thì chốt tệp xong mới thoát.
@@ -182,7 +184,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func watchTab() { withObservationTracking { _ = nav.tab } onChange: { [weak self] in DispatchQueue.main.async { self?.docks.forEach { $0.sync() }; self?.watchTab() } } }
     private var purge: DispatchWorkItem?
     /// Bỏ ảnh vẽ sẵn của theme và cỡ cũ. Đợi một nhịp để lúc kéo thanh cỡ không phải vẽ lại liên tục.
-    func purgeSoon() { purge?.cancel(); let w = DispatchWorkItem { Art.purge(); Backdrop.purge(); PetArt.purge(); malloc_zone_pressure_relief(nil, 0) }; purge = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w) }
+    func purgeSoon() { purge?.cancel(); let w = DispatchWorkItem { Art.purge(); Backdrop.purge(); PetArt.purge(); Ink.purgeCast(); malloc_zone_pressure_relief(nil, 0) }; purge = w; DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: w) }
     func syncDocks() { docks.forEach { $0.sync() }; if Arranger.shared.editing { refreshWidgets() } }
     var tileScale: Double { (docks.first?.state.k ?? 1) * Store.shared.config.iconSize / 46 }
     /// Dock nằm dưới con trỏ, nới thêm một khoảng phía trên cho dễ thả.
@@ -252,6 +254,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func openSettings(_ t: Tab? = nil) {
         Popup.shared.close()
         if let t { nav.tab = t }
+        nav.live = true
         if settings == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.title = "Cài đặt Dock Studio"; w.contentViewController = NSHostingController(rootView: SettingsView(nav: nav)); w.setContentSize(NSSize(width: 760, height: 600))
@@ -266,7 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         front(); w.makeKeyAndOrderFront(nil); w.orderFrontRegardless()
     }
     func windowWillClose(_ n: Notification) {
-        if n.object as? NSWindow === settings { Arranger.shared.editing = false; let w = settings; settings = nil; purgeSoon(); DispatchQueue.main.async { w?.contentViewController = nil } }
+        if n.object as? NSWindow === settings { Arranger.shared.editing = false; let w = settings; settings = nil; nav.live = false; purgeSoon(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { w?.toolbar = nil; w?.contentViewController = nil } }
         if n.object as? NSWindow === welcome { Store.shared.config.welcomed = true }
         DispatchQueue.main.async { self.docks.forEach { $0.sync() } }
     }
@@ -279,6 +282,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Timer.scheduledTimer(withTimeInterval: 1 / 120, repeats: true) { t in
             let u = min(1, (CACurrentMediaTime() - t0) / 1.3), e = u * u * (3 - 2 * u), p = CGPoint(x: x0 + (x1 - x0) * e, y: 35 + 34 * sin(min(1, u * 1.06) * .pi * 0.8))
             v.mouseDragged(with: ev(.leftMouseDragged, p)); if u >= 1 { t.invalidate(); v.mouseUp(with: ev(.leftMouseUp, p)) }
+        }
+    }
+    /// BEN_SETMEM=3: in bộ nhớ trước khi mở, ở từng mục và sau khi đóng Cài đặt.
+    private func settingsMem(_ n: Int) {
+        func say(_ t: String) {
+            var i = task_vm_info_data_t(), c = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+            let r = withUnsafeMutablePointer(to: &i) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(c)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &c) } }
+            print("MEM", t, r == KERN_SUCCESS ? Int(i.phys_footprint / 1_048_576) : -1); fflush(stdout)
+        }
+        Task { @MainActor in
+            say("truoc")
+            for k in 1...n {
+                for t in Tab.allCases { openSettings(t); try? await Task.sleep(nanoseconds: 2_000_000_000); say("\(k) \(t.rawValue)") }
+                settings?.close(); try? await Task.sleep(nanoseconds: 5_000_000_000); say("\(k) dong")
+            }
+            print("HET"); fflush(stdout)
         }
     }
     private func sweep() {

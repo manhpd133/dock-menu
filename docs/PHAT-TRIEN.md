@@ -68,7 +68,9 @@ Xem hình mà không cần mở dock (`Ben` là tệp chạy trong gói app):
 
 ## Ký và quyền
 
-`build.sh` ký bằng chứng chỉ Apple Development có sẵn trong máy, nhờ vậy quyền Trợ năng, quay màn hình và micro không mất sau mỗi lần cài. Máy không có chứng chỉ thì ký tạm, khi đó phải cấp lại quyền sau mỗi lần cài.
+`build.sh` ký bằng chứng chỉ tự ký `Dock Studio Signing` trong Keychain riêng ở `~/Library/Application Support/Dock Studio Signing` (gồm `signing.keychain-db` và tệp `password`, sao lưu cả hai), không có thì dùng Apple Development, nhờ vậy quyền Trợ năng, quay màn hình và micro không mất sau mỗi lần cài. Máy không có chứng chỉ thì ký tạm, khi đó phải cấp lại quyền sau mỗi lần cài.
+
+Mọi bản phát hành từ 1.5 phải ký bằng đúng `Dock Studio Signing`. Đổi hay mất chứng chỉ thì bản đang dùng của mọi người sẽ từ chối bản mới, họ phải tải tay và cấp lại quyền. Không đưa thư mục đó lên kho.
 
 Mission Control chạy trong tiến trình Dock của macOS nên không tắt hẳn Dock cũ được. Dock Studio thu nó còn cỡ 1 và tự hiện lên che khi Mission Control mở (`SystemDock.barShowing`).
 
