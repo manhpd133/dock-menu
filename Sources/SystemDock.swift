@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 /// Ẩn Dock của macOS bằng chế độ tự ẩn với độ trễ rất dài, và trả lại đúng như cũ khi thoát.
 enum SystemDock {
@@ -16,7 +15,7 @@ enum SystemDock {
         CFPreferencesAppSynchronize(domain)
         guard env["BEN_DOCK_DOMAIN"] == nil else { return }
         let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/killall"); p.arguments = ["Dock"]
-        try? p.run(); p.waitUntilExit()
+        try? p.run()        // không đợi: lệnh này mà tắc thì cả app đứng theo
     }
 
     /// Mission Control luôn gọi Dock cũ lên dù đã ẩn. Thu nó còn vài chục điểm để nằm gọn sau Dock Studio.
@@ -29,7 +28,8 @@ enum SystemDock {
     /// App và tiến trình canh cùng sửa Dock, nên mỗi lúc chỉ một bên được làm.
     private static func locked<T>(_ f: () -> T) -> T {
         let fd = open(Store.dir.appendingPathComponent("dock.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-        if fd >= 0 { flock(fd, LOCK_EX) }
+        // Bên kia giữ khoá quá hai giây thì cứ làm, còn hơn đứng chờ mãi.
+        if fd >= 0 { for _ in 0..<40 where flock(fd, LOCK_EX | LOCK_NB) != 0 { usleep(50_000) } }
         defer { if fd >= 0 { flock(fd, LOCK_UN); close(fd) } }
         CFPreferencesAppSynchronize(domain)
         return f()
@@ -95,11 +95,10 @@ enum SystemDock {
         exit(0)
     }
 
-    static var loginStatus: SMAppService.Status { SMAppService.mainApp.status }
+    static var loginStatus: LoginItem.State { LoginItem.state }
     /// Trả về false khi macOS từ chối. Đang chờ duyệt thì không tính là lỗi.
     @discardableResult static func setLogin(_ on: Bool) -> Bool {
-        do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; return true }
-        catch { return on ? loginStatus == .enabled || loginStatus == .requiresApproval : loginStatus != .enabled }
+        do { try LoginItem.set(on); return true } catch { return on ? loginStatus != .off : loginStatus != .on }
     }
-    static func openLoginItems() { SMAppService.openSystemSettingsLoginItems() }
+    static func openLoginItems() { LoginItem.open() }
 }

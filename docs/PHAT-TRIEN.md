@@ -104,3 +104,24 @@ Cài đặt, mục Tiện ích: kéo thẻ xuống dock để thêm, kéo trên 
 ## Bộ nhớ
 
 Biểu tượng vẽ ở cỡ vừa đủ cho lúc phồng to nhất (`Apps.side`), dạng BGRA sRGB để CoreAnimation không chép thêm bản chuyển màu. Đổi theme, cỡ hay màn hình thì `purgeSoon` bỏ ảnh vẽ sẵn cũ. Đo bằng `vmmap -summary <pid>`, dòng Physical footprint. Khi thử chế độ Luôn hiện, đặt `"room" : "none"` trong cấu hình thử, nếu không bản thử sẽ co cửa sổ thật.
+
+## Máy đời cũ
+
+`Sources/Compat.swift`. `build.sh` dựng hai loại chip song song rồi ghép bằng `lipo`: chip Apple từ macOS 14, chip Intel từ macOS 12.3 với cờ `OLDOS`. `ARCHS=arm64` để dựng một loại.
+
+- Observation của Apple chỉ có từ macOS 14. Phần `OLDOS` dùng bộ thay thế trong `Observe.swift`; `OldViews.swift` thay Form, Section, Toggle, Picker, NavigationSplitView. Vì vậy mọi khung nhìn viết `struct X: Seen { var seen: some View }`, không viết `View`/`body`.
+- Không xuống được macOS 11 trở về trước: `Canvas` và `TimelineView`, là thứ vẽ mọi cảnh, chỉ có từ macOS 12.
+- macOS 12 tô ảnh bằng CPU, nét có hàng nghìn mảnh rất chậm, nên `Backdrop.shot` chia nền thành từng đoạn. `--backdrops` in thời gian vẽ nền của mọi giao diện.
+- Biểu tượng hệ thống mới hơn macOS 12 đi qua `sign(_:_:)`.
+
+- API mới hơn macOS 14 phải có đường lùi: kính (`View.glass`), quay phim (`Reel`: `NewReel` từ macOS 15, `OldReel` cho 14), âm lịch (`Lunar.swift`, vì lịch Việt của Apple chỉ có từ macOS 26), quyền đọc bảng nhớ tạm.
+- `Pace` hạ nhịp vẽ xuống 30 khi máy Intel trễ quá một phần tư số khung.
+- Thử trên máy mới: `BEN_OLD=1` giả làm macOS 14, `BEN_INTEL=1` giả làm máy Intel, `arch -x86_64 .../Ben` chạy phần Intel qua Rosetta. Không thay được máy thật.
+
+## App bị kẹt
+
+`Sources/Pulse.swift`. Một luồng riêng gõ vào vòng lặp chính mỗi giây. Kẹt 6 giây thì ghi `~/Library/Logs/Dock Studio/ket-*.txt` (bước đang làm, máy, macOS, màn hình, mẫu của `sample`); kẹt 45 giây thì trả Dock macOS, thoát và mở lại một lần ở chế độ nhẹ. Thử bằng `BEN_HANG=60 BEN_HANG_LIMIT=12`; `BEN_MODAL=1` để chắc rằng hộp thoại mở lâu không bị tính là kẹt. Gõ vào vòng lặp chứ không vào `DispatchQueue.main`, vì hàng đợi chính đứng im khi menu mở từ trong nó.
+
+## Hạn mức AI
+
+`Sources/Quota.swift`. Codex: `codex app-server`, gọi `account/rateLimits/read`. Claude: `claude -p /usage --output-format json`, đọc các dòng "Current session" và "Current week"; đây là chữ cho người đọc nên có thể đổi theo bản Claude Code. Không đọc file đăng nhập hay Keychain. Hỏi mười phút một lần khi thẻ ở trên dock. `BEN_QUOTA=1` dùng số mẫu.

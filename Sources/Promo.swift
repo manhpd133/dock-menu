@@ -9,7 +9,7 @@ import SwiftUI
         let w = Weather.shared, st = SystemStats.shared
         w.temp = 24; w.code = 2; w.hours = (0..<6).map { .init(id: $0, label: "\(9 + $0)h", temp: 24 + Double($0), code: [2, 0, 0, 2, 3, 61][$0], night: false) }; w.days = [.init(id: 0, label: "", lo: 21, hi: 29, code: 2, rain: 0)]
         st.cpu = 0.24; st.memUsed = st.memTotal * 0.58; st.diskFree = 54; st.diskTotal = 100; st.history = (0..<40).map { 0.3 + 0.2 * sin(Double($0) * 0.5) + 0.1 * Ben.hash($0) }
-        Music.shared.title = "Mưa hiên"; Music.shared.artist = "Nhạc mẫu"; Music.shared.playing = true; Clipboard.shared.clips = [.init(text: "Họp nhóm thiết kế 9 giờ sáng thứ hai")]
+        Music.shared.title = "Mưa hiên"; Music.shared.artist = "Nhạc mẫu"; Music.shared.playing = true; Quota.shared.sample(); Clipboard.shared.clips = [.init(text: "Họp nhóm thiết kế 9 giờ sáng thứ hai")]
     }
     /// Độ cao 0...1 của biểu tượng `n:Mail:3` đang nhảy.
     static var hop = 0.0
@@ -18,7 +18,7 @@ import SwiftUI
         for i in 0..<Int(secs * 30) { autoreleasepool { let e = Double(i) / 30; hop = Bell.lift(e - 0.6); dock("\(dir)/\(String(format: "%04d", i)).png", id, minW, t + e, z, spec) } }
     }
     static func save(_ v: some View, _ path: String, _ z: Double) {
-        let r = ImageRenderer(content: v); r.scale = z; r.isOpaque = false
+        let r = Snap(v, z)
         if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
     static func dock(_ path: String, _ id: ThemeID, _ minW: Double, _ t: Double, _ z: Double, _ spec: String) {

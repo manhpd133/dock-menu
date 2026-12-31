@@ -435,6 +435,8 @@ enum Script {
     struct Item: Identifiable { var id: String; var title: String; var start: Date; var end: Date; var allDay: Bool; var color: Color }
     var items: [Item] = []
     var status = EKEventStore.authorizationStatus(for: .event)
+    /// Từ macOS 14 gọi là fullAccess, trước đó là authorized; cùng một số.
+    var granted: Bool { status.rawValue == 3 }
     @ObservationIgnored private let store = EKEventStore()
 
     init() {
@@ -443,11 +445,12 @@ enum Script {
     }
     func ask() {
         if status == .notDetermined {
-            store.requestFullAccessToEvents { _, _ in DispatchQueue.main.async { self.status = EKEventStore.authorizationStatus(for: .event); self.reload() } }
+            let done: (Bool, Error?) -> Void = { _, _ in DispatchQueue.main.async { self.status = EKEventStore.authorizationStatus(for: .event); self.reload() } }
+            if #available(macOS 14, *) { store.requestFullAccessToEvents(completion: done) } else { store.requestAccess(to: .event, completion: done) }
         } else { openPrivacy("Calendars") }
     }
     func reload() {
-        guard status == .fullAccess else { return }
+        guard granted else { return }
         let now = Date(), end = Calendar.current.date(byAdding: .day, value: 14, to: now)!
         items = store.events(matching: store.predicateForEvents(withStart: now, end: end, calendars: nil))
             .filter { $0.endDate > now }.sorted { $0.startDate < $1.startDate }.prefix(30)
@@ -455,10 +458,10 @@ enum Script {
     }
     var next: Item? { let n = Date(); return items.first { !$0.allDay && $0.end > n } ?? items.first { $0.end > n } }
 
-    private static let lunar: Calendar = { var c = Calendar(identifier: .vietnamese); c.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!; return c }()
+    private static let solar: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "Asia/Ho_Chi_Minh")!; return c }()
     static func lunarDay(_ d: Date) -> (day: Int, month: Int, leap: Bool) {
-        let c = lunar.dateComponents([.day, .month, .isLeapMonth], from: d)
-        return (c.day ?? 1, c.month ?? 1, c.isLeapMonth ?? false)
+        let c = solar.dateComponents([.day, .month, .year], from: d)
+        return Lunar.of(day: c.day!, month: c.month!, year: c.year!)
     }
 }
 
@@ -629,6 +632,8 @@ enum VN {
     static let shared = Clipboard()
     struct Clip: Identifiable, Equatable { var id = UUID(); var text: String; var date = Date() }
     var clips: [Clip] = []
+    /// Từ macOS 15.4 người dùng chặn được app đọc bảng nhớ tạm.
+    static var denied: Bool { if #available(macOS 15.4, *) { NSPasteboard.general.accessBehavior == .alwaysDeny } else { false } }
     @ObservationIgnored private var count = NSPasteboard.general.changeCount
     func tick() {
         let p = NSPasteboard.general
@@ -691,7 +696,7 @@ enum VN {
     func emptyAll() {
         let a = NSAlert(); a.messageText = "Xoá vĩnh viễn mọi thứ trong Thùng rác?"; a.informativeText = "Việc này không hoàn tác được."; a.alertStyle = .warning
         a.addButton(withTitle: "Dọn Thùng rác").hasDestructiveAction = true; a.addButton(withTitle: "Huỷ")
-        NSApp.activate()
+        front()
         guard a.runModal() == .alertFirstButtonReturn else { return }
         Script.permission("com.apple.finder", ask: true) { s in
             guard s == 0 else { openPrivacy("Automation"); return }

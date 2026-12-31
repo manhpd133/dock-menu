@@ -257,10 +257,10 @@ enum PetLayer {
 }
 
 /// Cầu ván ven sông cho thú đi trong theme Bến sông.
-struct Pier: View, Equatable {
+struct Pier: Seen, Equatable {
     var w: Double; var k: Double
     static func == (a: Pier, b: Pier) -> Bool { abs(a.w - b.w) < 3 && a.k == b.k }
-    var body: some View {
+    var seen: some View {
         Canvas { g, s in
             let a = 26 * k, y = 1.0 * k; func c(_ x: UInt32, _ o: Double = 1) -> GraphicsContext.Shading { .color(Color(hex: x, o)) }
             var x = a + 8 * k; while x < s.width - a { g.fill(box(x, y, 3.2 * k, 18 * k), with: .linearGradient(Gradient(colors: [Color(hex: 0x6B4A2E), Color(hex: 0x6B4A2E, 0)]), startPoint: pt(0, y + 5 * k), endPoint: pt(0, y + 19 * k))); g.fill(box(x + 0.5 * k, y, 0.8 * k, 12 * k), with: c(0xB98B5B, 0.6)); x += 78 * k }
@@ -299,9 +299,9 @@ func foodArt(_ g: GraphicsContext, _ k: PetKind, _ left: Double) {
 }
 
 /// Ảnh con thú dùng trong bảng, thẻ và Cài đặt.
-struct PetPortrait: View {
+struct PetPortrait: Seen {
     var kind: PetKind; var pose = Pose.Kind.sit; var young = 0.0; var live = false; var size = 60.0
-    var body: some View {
+    var seen: some View {
         if live { TimelineView(.animation(minimumInterval: 1 / 60)) { x in art(x.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 10000)) } } else { art(1.3) }
     }
     private func art(_ t: Double) -> some View {
@@ -316,12 +316,12 @@ struct PetPortrait: View {
 
 // MARK: - Bảng
 
-struct PetPanel: View {
+struct PetPanel: Seen {
     @Bindable var st = Store.shared
     @State var adopting = false
     @State private var asking = false
     @State var gaming = ProcessInfo.processInfo.environment["BEN_GAMES"] != nil
-    var body: some View {
+    var seen: some View {
         let p = Pets.shared
         VStack(alignment: .leading, spacing: 14) {
             if let d = p.current, !adopting {
@@ -341,7 +341,7 @@ struct PetPanel: View {
                 VStack(spacing: 8) { bar("No bụng", d.food, 0xE08A3C); bar("Vui vẻ", d.joy, 0xE4577A); bar("Khoẻ khoắn", d.rest, 0x4C9BD6) }
                 if p.hidden { Button { p.hidden = false } label: { Label("Hiện thú trên dock", systemImage: "eye").font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity) }.buttonStyle(Ghost(pad: 10)).background(.primary.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous)) }
                 else { HStack(spacing: 8) {
-                    act("Cho ăn", "fork.knife") { p.feed(d.id) }; act("Chơi", "tennisball", on: gaming) { gaming.toggle() }; act("Vuốt ve", "hand.raised") { p.stroke(d.id) }
+                    act("Cho ăn", "fork.knife") { p.feed(d.id) }; act("Chơi", PlayKind.ball.symbol, on: gaming) { gaming.toggle() }; act("Vuốt ve", "hand.raised") { p.stroke(d.id) }
                     act(p.mood[d.id] == "Đang ngủ" ? "Gọi dậy" : "Cho ngủ", "moon") { p.nap(d.id) }
                 }
                     if gaming { LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 2), spacing: 8) { ForEach(PlayKind.menu) { q in

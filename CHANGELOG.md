@@ -4,6 +4,8 @@ Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://gith
 
 ## 1.3 (31/12/2026)
 
+Gồm mọi thay đổi của bản 1.2 bên dưới: chạy trên chip Intel từ macOS 12.3 và chip Apple từ macOS 14.
+
 **Menu chuột phải giống Dock của macOS hơn**
 
 - Tệp, thư mục, dự án mở gần đây nằm ngay đầu menu, tối đa 10 mục, với các app có menu Mở gần đây (app phải đang chạy).
@@ -19,6 +21,32 @@ Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://gith
 **Tốn ít bộ nhớ hơn**
 
 - Với khoảng 25 biểu tượng, bộ nhớ khi dock ẩn giảm từ 59 xuống 45 MB, khi dock hiện từ 91 xuống 72 MB. Biểu tượng vẽ đúng cỡ cần dùng thay vì luôn giữ ảnh lớn.
+
+## 1.2 (31/12/2026)
+
+**Chạy trên máy đời cũ hơn**
+
+- Một gói dùng chung cho mọi máy Mac. Chip Intel từ macOS 12.3 Monterey, chip Apple từ macOS 14 Sonoma. Bản 1.1 chỉ chạy trên chip Apple với macOS 26.
+- Máy trước macOS 26 không có Liquid Glass thì hai giao diện kính dùng kính mờ của macOS.
+- Mục mới trong Cài đặt, thẻ Dock: Độ mượt của cảnh. Mặc định là 60 hình mỗi giây; riêng máy Intel không theo kịp thì tự xuống 30 rồi thử lên lại sau.
+- macOS 12 không cho app thu tiếng của máy, nên ghi âm và quay màn hình trên đó chỉ thu được micro. Quay một cửa sổ thì chọn từ danh sách.
+- Bản cho Intel và macOS 12 đến 15 mới được thử giả lập trên máy chip Apple, chưa thử trên máy thật. Gặp lỗi thì báo ở mục Issues.
+
+**Hạn mức AI**
+
+- Tiện ích mới cho biết Claude và Codex đã dùng bao nhiêu phần trăm và bao giờ làm mới, có bốn cỡ.
+- Cần có Claude Code, và Codex hoặc app ChatGPT, đã đăng nhập trên máy. App không đọc mật khẩu hay mã đăng nhập.
+
+**Khi app bị kẹt**
+
+- Kẹt quá 6 giây thì app ghi một tệp chẩn đoán vào `~/Library/Logs/Dock Studio`. Tệp nằm trên máy bạn, app không tự gửi đi đâu.
+- Kẹt quá 45 giây thì app trả lại Dock của macOS, thoát rồi tự mở lại một lần với giao diện nhẹ nhất.
+- Lúc mở, app không còn đứng chờ Dock của macOS khởi động lại.
+
+**Sửa lỗi**
+
+- Dock không còn tụt xuống vài điểm mỗi khi macOS gọi Dock cũ lên, thường là lúc có app cần chú ý.
+- Cầu Rồng: lửa, khói và nước không còn bị cắt ở mép trái và mép trên của cảnh.
 
 ## 1.1 (31/12/2026)
 

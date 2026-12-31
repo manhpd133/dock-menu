@@ -2,13 +2,14 @@ import SwiftUI
 import Observation
 
 enum WidgetKind: String, Codable, CaseIterable, Identifiable {
-    case music, calendar, clock, weather, system, focus, clipboard, voice, capture, pet
+    case music, calendar, clock, weather, system, focus, clipboard, voice, capture, pet, quota
     var id: String { rawValue }
     var title: String {
         switch self {
         case .music: "Nhạc"; case .calendar: "Lịch"; case .clock: "Đồng hồ"; case .weather: "Thời tiết"
         case .system: "Hệ thống"; case .focus: "Tập trung"; case .clipboard: "Bảng nhớ tạm"
         case .voice: "Ghi âm"; case .capture: "Chụp và quay màn hình"; case .pet: "Thú nuôi"
+        case .quota: "Hạn mức AI"
         }
     }
     var detail: String {
@@ -21,6 +22,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .focus: "Hẹn giờ tập trung, thuyền trôi theo phiên"
         case .clipboard: "20 đoạn chữ đã chép gần nhất"
         case .voice: "Ghi micro hoặc tiếng của máy, nghe lại ngay trên dock"
+        case .quota: "Claude và Codex đã dùng bao nhiêu, bao giờ làm mới"
         case .pet: "Cho ăn, chơi bóng, vuốt ve bạn nhỏ trên dock"
         case .capture: "Ảnh và video theo vùng, cửa sổ hoặc cả màn hình"
         }
@@ -30,6 +32,7 @@ enum WidgetKind: String, Codable, CaseIterable, Identifiable {
         case .music: "music.note"; case .calendar: "calendar"; case .clock: "clock"; case .weather: "cloud.sun"
         case .system: "cpu"; case .focus: "timer"; case .clipboard: "doc.on.clipboard"
         case .voice: "mic"; case .capture: "camera.viewfinder"; case .pet: "pawprint"
+        case .quota: sign("gauge.medium", "gauge")
         }
     }
 }
@@ -64,6 +67,7 @@ struct Config: Codable {
     var allScreens = false
     var showLabels = true
     var showBoat = true
+    var smooth = Smooth.auto    // số hình mỗi giây của cảnh
     var showOtherRunning = true
     var badges = false
     var ring = true            // nhảy khi có thông báo mới

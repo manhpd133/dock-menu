@@ -8,7 +8,15 @@ SDK=$DEVELOPER_DIR/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
 OUT=~/Library/Caches/ben-build; mkdir -p $OUT
 APP="$OUT/Dock Studio.app"
 rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-xcrun swiftc -sdk $SDK -target arm64-apple-macos26.0 -swift-version 5 ${=FAST:--O -wmo} -parse-as-library Sources/*.swift -o "$APP/Contents/MacOS/Ben"
+# Một gói cho cả hai loại chip. Phần chip Apple từ macOS 14; phần Intel từ macOS 12.3, dùng bộ thay thế trong Observe.swift và OldViews.swift (cờ OLDOS).
+# ARCHS=arm64 để dựng nhanh một loại.
+MIN=12.3; parts=(); jobs=()
+for a in ${=ARCHS:-arm64 x86_64}; do
+  if [[ $a == arm64 ]]; then t=(-target arm64-apple-macos14.0); else t=(-target x86_64-apple-macos$MIN -D OLDOS); fi
+  xcrun swiftc -sdk $SDK $t -module-name Ben -swift-version 5 ${=FAST:--O -wmo} -parse-as-library Sources/*.swift -o "$OUT/Ben-$a" & jobs+=($!); parts+=("$OUT/Ben-$a")
+done
+for j in $jobs; do wait $j; done
+xcrun lipo -create $parts -output "$APP/Contents/MacOS/Ben"; rm -f $parts
 cat > "$APP/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -20,9 +28,10 @@ cat > "$APP/Contents/Info.plist" <<P
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>1.3</string>
-<key>CFBundleVersion</key><string>13</string>
+<key>CFBundleVersion</key><string>14</string>
 <key>CFBundleDevelopmentRegion</key><string>vi</string>
-<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>LSMinimumSystemVersion</key><string>$MIN</string>
+<key>LSMinimumSystemVersionByArchitecture</key><dict><key>arm64</key><string>14.0</string><key>x86_64</key><string>$MIN</string></dict>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>Dock Studio cần quyền này để xem bài đang phát, điều khiển trình phát, dọn Thùng rác và đặt app mở khi đăng nhập.</string>

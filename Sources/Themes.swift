@@ -68,7 +68,7 @@ final class Water {
     }
 }
 
-struct RiverSurface: View {
+struct RiverSurface: Seen {
     var water: Water
     var frame: Int           // đổi mỗi khung hình để vẽ lại
     var hour: Double
@@ -95,7 +95,7 @@ struct RiverSurface: View {
         return p
     }
 
-    var body: some View {
+    var seen: some View {
         Canvas { g, s in
             _ = frame
             let c = River.colors(hour), top = 10.0
@@ -140,9 +140,9 @@ struct RiverSurface: View {
 extension Comparable { func clamped(_ a: Self, _ b: Self) -> Self { min(max(self, a), b) } }
 
 /// Thuyền buồm nâu. Khung thiết kế 40 x 40, đáy nằm ở mép dưới.
-struct Boat: View {
+struct Boat: Seen {
     var lantern: Bool
-    var body: some View { Canvas { g, s in let z = s.width / 52; Art.put(g, "junk\(lantern)", Art.junkFrame, s.width / 2, s.height - 5 * z, z) { Art.junk($0, lantern: lantern) } } }
+    var seen: some View { Canvas { g, s in let z = s.width / 52; Art.put(g, "junk\(lantern)", Art.junkFrame, s.width / 2, s.height - 5 * z, z) { Art.junk($0, lantern: lantern) } } }
 }
 
 struct RNG { var s: UInt64; mutating func next() -> Double { s = s &* 6364136223846793005 &+ 1442695040888963407; return Double(s >> 33) / Double(UInt64(1) << 31) } }

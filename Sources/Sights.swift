@@ -97,7 +97,7 @@ extension Pen {
         rail.move(to: pt(L, dy - 2.4 * z)); rail.addLine(to: pt(R, dy - 2.4 * z)); g.stroke(rail, with: c(0xB9C4FF, 0.7), lineWidth: 0.6 * z); g.fill(lamps, with: c(0xFFF2C4))
         // Đầu rồng, phun lửa hoặc phun nước
         let hx = X0 + 110 * z, hy = dy - 28 * z; glow(hx, hy, 46 * z, 0xFFB03A, 0.35); Art.put(g, "dragon", Art.dragonFrame, hx, hy, 0.62 * z, Art.dragonHead)
-        Puff.warm(); if let b = Breath.at(t) { if b.kind == .fire { dragonFire(b, hx - 22 * z, hy + 1.5 * z, z) } else { dragonWater(b, hx - 22 * z, hy + 1.5 * z, z) } }
+        Puff.warm(); if let b = Breath.at(t) { var p = self; p.g = air ?? g; if b.kind == .fire { p.dragonFire(b, hx - 22 * z, hy + 1.5 * z, z) } else { p.dragonWater(b, hx - 22 * z, hy + 1.5 * z, z) } }
         if !small { let s = stroll(170, 0.3, 60); put("cruise", Art.cruiseFrame, s.x, top + 2.6 * k + 0.6 * k * sin(t * 0.9), 0.82, flip: s.flip, alpha: s.a, rot: 0.01 * sin(t * 0.7), Art.cruise) }
     }
 
@@ -287,7 +287,7 @@ extension Art {
 }
 
 /// Núi đá vôi phía sau mặt sông.
-struct Shore: View, Equatable {
+struct Shore: Seen, Equatable {
     var w: Double; var k: Double; var hour: Double
     static func == (a: Shore, b: Shore) -> Bool { abs(a.w - b.w) < 0.5 && a.k == b.k && Pen.karstColors(a.hour).key == Pen.karstColors(b.hour).key }
     static func spots(_ w: Double, _ k: Double) -> [(Double, Double, Int)] { w < 480 * k ? [(0.68, 0.62, 3)] : [(0.13, 0.95, 3), (0.4, 0.78, 8), (0.63, 0.9, 5), (0.88, 1, 11)] }
@@ -295,5 +295,5 @@ struct Shore: View, Equatable {
         let q = Pen.karstColors(hour); g.scoped { l in l.translateBy(x: 0, y: y); if mirror { l.scaleBy(x: 1, y: -0.62) }
             for s in spots(w, k) { Art.put(l, "karst\(s.2)-\(q.key)", Art.karstFrame, s.0 * w, -1 * k, s.1 * k) { Art.karst($0, s.2, far: q.far, near: q.near, leaf: q.leaf, lit: q.key != 2) } } }
     }
-    var body: some View { Canvas { g, s in Shore.draw(g, w, s.height, k, hour, mirror: false) } }
+    var seen: some View { Canvas { g, s in Shore.draw(g, w, s.height, k, hour, mirror: false) } }
 }

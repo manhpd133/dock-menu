@@ -31,7 +31,7 @@ final class Popup {
         p.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]; p.hidesOnDeactivate = false; p.animationBehavior = .none
         p.title = "Dock Studio"
         let h = FirstClickView(rootView: PopFrame(kind: k, theme: Store.shared.theme) { [weak self] size in self?.fit(size) })
-        h.sizingOptions = []; p.contentView = h; panel = p
+        h.loose(); p.contentView = h; panel = p
         fit(h.fittingSize)
         if key { p.makeKeyAndOrderFront(nil) } else { p.orderFrontRegardless() }; c.sync()
     }
@@ -50,10 +50,10 @@ final class Popup {
     func outsideClick(_ w: NSWindow?) { if let p = panel, w !== p, !(w is DockPanel) { close() } }
 }
 
-struct PopFrame: View {
+struct PopFrame: Seen {
     var kind: PopKind; var theme: Theme; var onSize: (CGSize) -> Void
     @State private var up = false
-    var body: some View {
+    var seen: some View {
         Group {
             switch kind {
             case .widget(.music): MusicPanel()
@@ -66,6 +66,7 @@ struct PopFrame: View {
             case .widget(.voice): VoicePanel()
             case .widget(.capture): CapturePanel()
             case .widget(.pet): PetPanel()
+            case .widget(.quota): QuotaPanel()
             case .folder(let p): FolderPanel(path: p)
             case .workspaces: WorkspacePanel()
             }
@@ -73,11 +74,11 @@ struct PopFrame: View {
         .padding(18)
         .tint(theme.tint)
         .background { if let b = backing { RoundedRectangle(cornerRadius: 24, style: .continuous).fill(b) } }
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
+        .glass(24)
         .scaleEffect(up ? 1 : 0.94, anchor: .bottom).opacity(up ? 1 : 0)
         .padding(12)
         .fixedSize()
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { onSize($0) }
+        .sized { onSize($0) }
         .environment(\.colorScheme, theme.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light))
         .onAppear { withAnimation(.spring(duration: 0.24, bounce: 0.12)) { up = true } }
     }
@@ -96,10 +97,10 @@ struct Ghost: ButtonStyle {
     }
 }
 
-struct MusicPanel: View {
+struct MusicPanel: Seen {
     @State private var showLyrics = false
     @State private var scrub: Double?
-    var body: some View {
+    var seen: some View {
         let m = Music.shared
         VStack(spacing: 14) {
             HStack(spacing: 14) {
@@ -137,7 +138,7 @@ struct MusicPanel: View {
                 Button(m.hasLyrics ? "Cho phép Dock Studio điều khiển \(m.source?.name ?? "trình phát")" : "Cho phép đọc tên bài từ \(m.source?.app ?? "trình phát")") { Script.permission(m.source!.id, ask: true) { s in if s == 0 { m.refresh() } else { openPrivacy("Automation") } } }.controlSize(.large)
             }
             if showLyrics && m.hasTrack && m.hasLyrics {
-                if m.lyrics.isEmpty { Text(m.lyricState).font(.system(size: 13)).foregroundStyle(Theme.dim).frame(height: 60).onChange(of: m.title, initial: true) { m.loadLyrics() } }
+                if m.lyrics.isEmpty { Text(m.lyricState).font(.system(size: 13)).foregroundStyle(Theme.dim).frame(height: 60).follow(m.title) { _ in m.loadLyrics() } }
                 else { LyricsView() }
             }
         }.frame(width: 320)
@@ -147,8 +148,8 @@ struct MusicPanel: View {
     }
 }
 
-struct LyricsView: View {
-    var body: some View {
+struct LyricsView: Seen {
+    var seen: some View {
         let m = Music.shared
         TimelineView(.periodic(from: .now, by: 0.25)) { _ in
             let cur = m.lyrics.last { $0.t <= m.now + 0.15 }?.id ?? 0
@@ -162,15 +163,15 @@ struct LyricsView: View {
                     }.padding(.vertical, 70)
                 }.frame(height: 190)
                     .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.2), .init(color: .black, location: 0.8), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-                    .onChange(of: cur, initial: true) { withAnimation(.easeOut(duration: 0.35)) { r.scrollTo(cur, anchor: .center) } }
+                    .follow(cur) { c in withAnimation(.easeOut(duration: 0.35)) { r.scrollTo(c, anchor: .center) } }
             }
         }
     }
 }
 
-struct CalendarPanel: View {
+struct CalendarPanel: Seen {
     @State private var shift = 0
-    var body: some View {
+    var seen: some View {
         var cal = Calendar(identifier: .gregorian); let _ = (cal.firstWeekday = 2)
         let today = Date(), base = cal.date(byAdding: .month, value: shift, to: cal.dateInterval(of: .month, for: today)!.start)!
         let c = cal.dateComponents([.month, .year], from: base), lead = (cal.component(.weekday, from: base) + 5) % 7
@@ -203,7 +204,7 @@ struct CalendarPanel: View {
                 }
             }
             Divider()
-            if a.status == .fullAccess {
+            if a.granted {
                 if a.items.isEmpty { Text("14 ngày tới chưa có sự kiện nào.").font(.system(size: 13)).foregroundStyle(Theme.dim) }
                 ForEach(a.items.prefix(4)) { e in
                     HStack(spacing: 9) {
@@ -221,10 +222,10 @@ struct CalendarPanel: View {
     }
 }
 
-struct ClockPanel: View {
+struct ClockPanel: Seen {
     static let zones: [(String, String)] = [("Asia/Ho_Chi_Minh", "TP. Hồ Chí Minh"), ("Asia/Tokyo", "Tokyo"), ("Asia/Seoul", "Seoul"), ("Asia/Singapore", "Singapore"), ("Asia/Shanghai", "Thượng Hải"), ("Australia/Sydney", "Sydney"), ("Asia/Dubai", "Dubai"), ("Europe/Paris", "Paris"), ("Europe/Berlin", "Berlin"), ("Europe/London", "London"), ("America/New_York", "New York"), ("America/Chicago", "Chicago"), ("America/Los_Angeles", "Los Angeles")]
     static func name(_ z: String) -> String { zones.first { $0.0 == z }?.1 ?? z }
-    var body: some View {
+    var seen: some View {
         let st = Store.shared
         TimelineView(.periodic(from: .now, by: 1)) { t in
             let s = Calendar.current.component(.second, from: t.date)
@@ -252,13 +253,13 @@ struct ClockPanel: View {
     static func time(_ d: Date, _ z: TimeZone) -> String { var c = Calendar(identifier: .gregorian); c.timeZone = z; return String(format: "%d:%02d", c.component(.hour, from: d), c.component(.minute, from: d)) }
 }
 
-struct WeatherPanel: View {
+struct WeatherPanel: Seen {
     @State private var editing = false
     @State private var q = ""
     @State private var found: [City] = []
     @State private var searched = false
     @FocusState private var focus: Bool
-    var body: some View {
+    var seen: some View {
         let w = Weather.shared
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
@@ -298,8 +299,8 @@ struct WeatherPanel: View {
     }
 }
 
-struct SystemPanel: View {
-    var body: some View {
+struct SystemPanel: Seen {
+    var seen: some View {
         let s = SystemStats.shared
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .firstTextBaseline) { Text("CPU").font(.system(size: 14, weight: .semibold)); Spacer(); Text("\(Int(s.cpu * 100))%").font(.system(size: 22, weight: .semibold)).monospacedDigit() }
@@ -324,8 +325,8 @@ struct SystemPanel: View {
     }
 }
 
-struct FocusPanel: View {
-    var body: some View {
+struct FocusPanel: Seen {
+    var seen: some View {
         let f = Focus.shared, st = Store.shared
         VStack(spacing: 16) {
             TimelineView(.periodic(from: .now, by: 0.5)) { _ in
@@ -338,7 +339,7 @@ struct FocusPanel: View {
                     }
                 }.frame(width: 170, height: 170)
             }
-            if !f.active { Picker("", selection: Binding(get: { st.config.focusMinutes }, set: { st.config.focusMinutes = $0; f.done = false })) { ForEach([5, 15, 25, 50, 90], id: \.self) { Text("\($0)p").tag($0) } }.pickerStyle(.segmented).labelsHidden() }
+            if !f.active { SwiftUI.Picker("", selection: Binding(get: { st.config.focusMinutes }, set: { st.config.focusMinutes = $0; f.done = false })) { ForEach([5, 15, 25, 50, 90], id: \.self) { Text("\($0)p").tag($0) } }.pickerStyle(.segmented).labelsHidden() }
             HStack {
                 Button(f.end != nil ? "Tạm dừng" : f.paused != nil ? "Tiếp tục" : "Bắt đầu") { f.toggle() }.buttonStyle(.borderedProminent).foregroundStyle(st.theme.tint == nil ? .white : st.theme.onAccent)
                 if f.active { Button("Dừng hẳn") { f.stop() } }
@@ -347,14 +348,14 @@ struct FocusPanel: View {
     }
 }
 
-struct ClipPanel: View {
+struct ClipPanel: Seen {
     @State private var copied: UUID?
-    var body: some View {
+    var seen: some View {
         let c = Clipboard.shared
         VStack(alignment: .leading, spacing: 8) {
             HStack { Text("Bảng nhớ tạm").font(.system(size: 15, weight: .semibold)); Spacer(); if !c.clips.isEmpty { Button("Xoá hết") { c.clips = [] }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) } }
             if c.clips.isEmpty {
-                Text(NSPasteboard.general.accessBehavior == .alwaysDeny ? "macOS đang chặn Dock Studio đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư." : "Chép một đoạn chữ, nó sẽ hiện ở đây. Dock Studio chỉ giữ trong bộ nhớ, thoát là mất.")
+                Text(Clipboard.denied ? "macOS đang chặn Dock Studio đọc bảng nhớ tạm. Bật lại trong Cài đặt hệ thống, mục Quyền riêng tư." : "Chép một đoạn chữ, nó sẽ hiện ở đây. Dock Studio chỉ giữ trong bộ nhớ, thoát là mất.")
                     .font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true)
             } else {
                 ScrollView { VStack(spacing: 2) { ForEach(c.clips) { x in
@@ -370,11 +371,11 @@ struct ClipPanel: View {
     }
 }
 
-struct FolderPanel: View {
+struct FolderPanel: Seen {
     var path: String
     @State private var files: [(url: URL, date: Date)] = []
     @State private var failed = false
-    var body: some View {
+    var seen: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack { Text(Apps.shared.name(path)).font(.system(size: 15, weight: .semibold)); Spacer()
                 Button("Mở Finder") { NSWorkspace.shared.open(URL(fileURLWithPath: path)); Popup.shared.close() }.buttonStyle(Ghost(pad: 4)).font(.system(size: 12)) }
@@ -404,18 +405,18 @@ struct FolderPanel: View {
 }
 
 import QuickLookThumbnailing
-struct FileThumb: View {
+struct FileThumb: Seen {
     var url: URL
     @State private var img: NSImage?
-    var body: some View {
+    var seen: some View {
         Image(nsImage: img ?? NSWorkspace.shared.icon(forFile: url.path)).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 5))
             .task { let r = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 104, height: 104), scale: 2, representationTypes: .thumbnail)
                 if let t = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: r) { img = t.nsImage } }
     }
 }
 
-struct WorkspacePanel: View {
-    var body: some View {
+struct WorkspacePanel: Seen {
+    var seen: some View {
         let st = Store.shared
         VStack(alignment: .leading, spacing: 4) {
             Text("Không gian").font(.system(size: 15, weight: .semibold)).padding(.bottom, 4)

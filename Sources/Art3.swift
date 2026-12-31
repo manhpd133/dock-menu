@@ -127,7 +127,7 @@ enum ArtSheet {
         let W = 640.0; var pos: [P] = [], x = 0.0, y = 0.0, row = 0.0
         for a in I { if x + a.0.width > W { x = 0; y += row + 4; row = 0 }; pos.append(pt(x - a.0.minX, y - a.0.minY)); x += a.0.width + 5; row = max(row, a.0.height) }
         let v = Canvas { g, _ in for (n, a) in I.enumerated() { Art.put(g, "s\(n)", a.0, pos[n].x * z, pos[n].y * z, z, pixel: a.1, a.2) } }.frame(width: W * z, height: (y + row) * z).background(Color(hex: 0x8FA9B8))
-        let r = ImageRenderer(content: v); r.scale = 1; if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
+        let r = Snap(v, 1); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
 }
 
@@ -135,14 +135,14 @@ enum ArtSheet {
 enum SceneSheet {
     @MainActor static func write(_ path: String, _ t: Double, _ ids: [ThemeID]) {
         let v = VStack(spacing: 6) { ForEach(ids) { id in Scene(theme: Theme.all[id]!, w: Double(ProcessInfo.processInfo.environment["BEN_W"] ?? "") ?? 1720, h: 54, k: 0.76, t: t, cursor: 0.5, pull: 0.4, playing: true, cars: 8, groups: [60...900]) } }.padding(10).background(Color(hex: 0x7896AA))
-        let r = ImageRenderer(content: v); r.scale = 2; if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
+        let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
     @MainActor static func panel(_ path: String) {
         let v = HStack(alignment: .top, spacing: 20) { PetPanel().padding(18).background(Color(hex: 0xF4F6F7), in: RoundedRectangle(cornerRadius: 22)); PetPanel(adopting: true).padding(18).background(Color(hex: 0x26282C), in: RoundedRectangle(cornerRadius: 22)).environment(\.colorScheme, .dark) }.padding(14).background(Color(hex: 0x7896AA))
-        let r = ImageRenderer(content: v); r.scale = 2; if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
+        let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
     @MainActor static func swatches(_ path: String) {
         let v = LazyVGrid(columns: Array(repeating: GridItem(.fixed(250), spacing: 14), count: 6), spacing: 14) { ForEach(ThemeID.allCases) { ThemeSwatch(id: $0, selected: false) } }.padding(14).frame(width: 1640).background(.white)
-        let r = ImageRenderer(content: v); r.scale = 1.4; if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
+        let r = Snap(v, 1.4); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
 }

@@ -24,7 +24,6 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
     var height = 66.0
     var k = 1.0
     var reveal = 1.0
-    var sink = 0.0          // hạ xuống chút khi Mission Control mở, để che mép dưới của Dock cũ
     var hovered: String?
     var dropOn: String?
     var drag: (path: String, at: CGPoint, off: Bool)?
@@ -46,6 +45,8 @@ struct Slot: Identifiable, Equatable { var item: DockItem; var x: Double; var w:
 final class DockPanel: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    /// macOS có lúc tự đẩy cửa sổ vào vùng làm việc; dock phải ở đúng chỗ đã đặt.
+    override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }
 
 final class DockController: NSObject {
@@ -53,12 +54,12 @@ final class DockController: NSObject {
     let screen: NSScreen
     let state = DockState()
     let panel: DockPanel
-    private var link: CADisplayLink?
-    private var last = 0.0, drawn = 0.0
+    private var link: Beat?
+    private var last = 0.0, drawn = 0.0, pace = Pace()
     private var amp = 0.0, mx = 0.0, mouse = CGPoint(x: -999, y: 999), prevMouseX = -999.0
     private var inside = false, covered = false, edgeReveal = false
-    /// Mission Control đang mở: Dock Studio luôn hiện để che Dock cũ.
-    var overview = false { didSet { if overview != oldValue { state.sink = overview ? 4 : 0; wake() } } }
+    /// Dock cũ đang bị gọi lên (Mission Control, hoặc một app xin chú ý): Dock Studio luôn hiện để che nó, nhưng không được xê dịch.
+    var overview = false { didSet { if overview != oldValue { wake() } } }
     /// Menu đang mở thì dock đứng yên như Dock của macOS: icon vẫn phồng, vẫn nằm ngay dưới menu.
     var menuOpen = false { didSet { if menuOpen, !oldValue { heldAmp = amp }; sync() } }
     private var heldAmp = 0.0
@@ -87,8 +88,7 @@ final class DockController: NSObject {
         let v = DockContainer(controller: self); panel.contentView = v
         place(); rebuild()
         panel.orderFrontRegardless()
-        link = v.displayLink(target: self, selector: #selector(step(_:)))
-        link?.add(to: .main, forMode: .common)
+        link = Beat(v, screen) { [weak self] in self?.step($0) }
         checkCover(); sync()
     }
     @objc private func seen() { if visible { wake() } }
@@ -281,7 +281,7 @@ final class DockController: NSObject {
     private func hush() { ringing = [:]; pops.forEach(drop) }
 
     var frames = 0, worst = 0.0, slow = 0          // để đo khi thử
-    @objc private func step(_ l: CADisplayLink) {
+    private func step(_ l: Beat) {
         frames += 1
         let t = l.timestamp, dt = last == 0 ? 1 / 60 : min(0.4, t - last); last = t
         if frames > 1 { worst = max(worst, dt); if dt > 0.025 { slow += 1 } }
@@ -331,10 +331,10 @@ final class DockController: NSObject {
         if pets { Pets.shared.step(still && !Pets.shared.busy ? 0.0001 : dt, state, mouse: mouse, inside: inside); if !still || busy, !(th.id == .ben), t - drawn > 0.0125, !th.live { drawn = t; state.frame &+= 1 } }
         let live = th.id != .ben && state.reveal > 0.02 && (th.live || (th.reactive && state.pull > 0.01))
         // Cảnh nền vẽ đúng 60 hình mỗi giây, kể cả khi màn hình chạy 120.
-        if live && !still { state.time += dt; if t - drawn > 0.0125 { drawn = t; state.frame &+= 1 } }
+        if live && !still { if visible, !busy, !inside { pace.tick(dt, t, mode: cfg.smooth) }; state.time += dt; if t - drawn > pace.gap { drawn = t; state.frame &+= 1 } }
         if busy || inside { l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120) }
         else if (river || live || pets) && !still || t < petUntil {
-            l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
+            l.preferredFrameRateRange = CAFrameRateRange(minimum: pace.rate, maximum: 60, preferred: pace.rate)
         }
         else { l.isPaused = true }
     }
@@ -393,7 +393,7 @@ final class DockController: NSObject {
         line()
         for (t, w) in Apps.shared.windows(r.pid).prefix(12) { let i = m.act(t.count > 60 ? String(t.prefix(59)) + "…" : t, "macwindow") {
             AXUIElementSetAttributeValue(w, kAXMinimizedAttribute as CFString, kCFBooleanFalse); AXUIElementPerformAction(w, kAXRaiseAction as CFString)
-            Apps.shared.app(path)?.activate() }
+            Apps.shared.app(path)?.bring() }
             // Như Dock của macOS: dấu tích là cửa sổ đang dùng, hình thoi là cửa sổ đã thu nhỏ.
             if Apps.ax(w, kAXMinimizedAttribute) ?? false { i.mixedStateImage = NSImage(systemSymbolName: "diamond.fill", accessibilityDescription: "Đã thu nhỏ")?.withSymbolConfiguration(.init(pointSize: 7, weight: .regular)); i.state = .mixed }
             else if Apps.ax(w, kAXMainAttribute) ?? false { i.state = .on }
@@ -414,7 +414,7 @@ final class DockController: NSObject {
         if path != Store.finder {
             line(); m.act("Hiện tất cả cửa sổ", nil) { Expose.show(path) }
             m.act(r.hidden ? "Hiện lại" : "Ẩn", nil) { let a = Apps.shared.app(path); _ = r.hidden ? a?.unhide() : a?.hide() }
-            let o = m.act("Ẩn các app khác", nil) { let a = Apps.shared.app(path); a?.unhide(); a?.activate(); for x in NSWorkspace.shared.runningApplications where x.activationPolicy == .regular && x.processIdentifier != r.pid { x.hide() } }
+            let o = m.act("Ẩn các app khác", nil) { let a = Apps.shared.app(path); a?.unhide(); a?.bring(); for x in NSWorkspace.shared.runningApplications where x.activationPolicy == .regular && x.processIdentifier != r.pid { x.hide() } }
             o.isAlternate = true; o.keyEquivalentModifierMask = .option
             m.act("Thoát", nil) { Apps.shared.app(path)?.terminate() }
             let f = m.act("Buộc thoát", nil) { Apps.shared.app(path)?.forceTerminate() }
@@ -479,7 +479,7 @@ final class DockController: NSObject {
 
     func petMenu(_ a: PetActor) -> NSMenu {
         let m = NSMenu(), p = Pets.shared, d = p.data(a.id); m.autoenablesItems = false
-        m.act("Cho \(d?.name ?? "") ăn \(a.kind.food)", "fork.knife") { p.feed(a.id) }; let g = NSMenuItem(title: "Chơi", action: nil, keyEquivalent: ""), gs = NSMenu(); for q in PlayKind.menu { gs.act(q.title, q.symbol) { p.play(a.id, q) } }; g.submenu = gs; g.image = NSImage(systemSymbolName: "tennisball", accessibilityDescription: nil); m.addItem(g); m.act("Vuốt ve", "hand.raised") { p.stroke(a.id) }
+        m.act("Cho \(d?.name ?? "") ăn \(a.kind.food)", "fork.knife") { p.feed(a.id) }; let g = NSMenuItem(title: "Chơi", action: nil, keyEquivalent: ""), gs = NSMenu(); for q in PlayKind.menu { gs.act(q.title, q.symbol) { p.play(a.id, q) } }; g.submenu = gs; g.image = NSImage(systemSymbolName: PlayKind.ball.symbol, accessibilityDescription: nil); m.addItem(g); m.act("Vuốt ve", "hand.raised") { p.stroke(a.id) }
         m.act(a.act == .sleep ? "Gọi dậy" : "Cho ngủ", "moon") { p.nap(a.id) }; m.addItem(.separator())
         m.act("Xem \(d?.name ?? "")…", "pawprint") { p.selected = a.id; AppDelegate.shared.show(.pet, key: true) }
         m.act("Ẩn thú", "eye.slash") { p.hidden = true }
@@ -552,7 +552,7 @@ enum Expose {
     private typealias Send = @convention(c) (CFString, UnsafeMutableRawPointer?) -> Void
     private static let send: Send? = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification").map { unsafeBitCast($0, to: Send.self) }
     static func show(_ path: String) {
-        let a = Apps.shared.app(path); if a?.isHidden == true { a?.unhide() }; a?.activate()
+        let a = Apps.shared.app(path); if a?.isHidden == true { a?.unhide() }; a?.bring()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { send?("com.apple.expose.front.awake" as CFString, nil) }
     }
 }
@@ -596,7 +596,7 @@ final class DockContainer: NSView {
     private func petAt(_ p: CGPoint) -> PetActor? { c.state.primary && p.y > DockController.margin + c.state.height - 4 && c.state.hovered == nil ? Pets.shared.hit(p, c.state.k) : nil }
     init(controller: DockController) {
         c = controller; super.init(frame: .zero)
-        func host(_ v: some View) { let h = NSHostingView(rootView: v); h.autoresizingMask = [.width, .height]; h.frame = bounds; h.sizingOptions = []; addSubview(h) }
+        func host(_ v: some View) { let h = NSHostingView(rootView: v); h.autoresizingMask = [.width, .height]; h.frame = bounds; h.loose(); addSubview(h) }
         host(DockBack(state: controller.state)); host(DockLive(state: controller.state)); host(DockView(state: controller.state)); registerForDraggedTypes([.fileURL])
     }
     required init?(coder: NSCoder) { fatalError() }

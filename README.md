@@ -6,7 +6,7 @@ Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện �
 
 Bản này phát triển tiếp từ [Dock Studio của kiichingo](https://github.com/kiichingo/dock-studio).
 
-**[Tải Dock Studio](https://github.com/manhpd133/dock-menu/releases/latest)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
+**[Tải Dock Studio](https://github.com/manhpd133/dock-menu/releases/latest)** · Mac chip Apple từ macOS 14 · Mac chip Intel từ macOS 12.3 · [Có gì mới](CHANGELOG.md)
 
 ![Mười giao diện lịch sử Việt Nam](docs/09-lich-su.png)
 
@@ -20,7 +20,7 @@ Bản này phát triển tiếp từ [Dock Studio của kiichingo](https://githu
 ## Có gì trong app
 
 - **44 giao diện.** Mười trang sử Việt từ Lạc Long Quân, trống đồng, Âu Lạc, Bạch Đằng tới Chăm Pa và triều Nguyễn. Rồi Hà Nội, Sài Gòn, Điện Biên Phủ, Huế, Đà Lạt, Cầu Rồng, Tết, sơn mài, gạch bông, Cyberpunk, Đế chế, khủng long, không gian, và các bản kính tối giản.
-- **10 tiện ích trên dock.** Bài đang phát từ Spotify, Apple Music, YouTube, SoundCloud và các trình phát khác, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, thú nuôi.
+- **11 tiện ích trên dock.** Bài đang phát từ Spotify, Apple Music, YouTube, SoundCloud và các trình phát khác, lịch kèm âm lịch, đồng hồ, thời tiết, tình trạng máy, hẹn giờ tập trung, bảng nhớ tạm, ghi âm, chụp và quay màn hình, hạn mức Claude và Codex, thú nuôi.
 - **Menu theo từng app.** Bấm chuột phải là có lệnh của chính app đó: cửa sổ mới, tab mới, mở gần đây và cả thanh menu.
 - **8 bạn thú.** Nuôi được ba con một lúc, sáu trò để chơi cùng.
 - Kéo thả để thêm, đổi chỗ, bỏ app và tiện ích, các biểu tượng trượt nhường chỗ cho nhau. Dock luôn hiện, tự ẩn, hoặc né cửa sổ. Cửa sổ nằm được giữa phong cảnh và thú.
@@ -47,10 +47,11 @@ Quyền nào không cấp thì chỉ tính năng đó không chạy.
 
 ## Dữ liệu của bạn
 
-App không có tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Bảng nhớ tạm chỉ nằm trong bộ nhớ và mất khi tắt app. App gọi mạng cho ba việc:
+App không có tài khoản, không quảng cáo, không thu thập dữ liệu sử dụng. Bảng nhớ tạm chỉ nằm trong bộ nhớ và mất khi tắt app. App dùng mạng cho bốn việc:
 
 - Thời tiết: gửi toạ độ thành phố bạn chọn, hoặc tên thành phố bạn tìm, tới [Open-Meteo](https://open-meteo.com).
 - Nhạc: tải ảnh bìa. Bài phát trên YouTube, SoundCloud thì hỏi đúng trang đó tên kênh và ảnh bìa. Khi tìm lời thì gửi tên bài, ca sĩ, album tới [LRCLIB](https://lrclib.net). Địa chỉ các tab khác không được lưu hay gửi đi đâu.
+- Hạn mức AI: chỉ khi thẻ này đang ở trên dock hoặc bảng của nó đang mở. Dock Studio chạy công cụ `claude` và `codex` có sẵn trên máy rồi đọc số phần trăm chúng trả về. App không đọc mật khẩu hay mã đăng nhập của bạn; việc gọi mạng do hai công cụ đó làm.
 - Cập nhật: hỏi GitHub xem có bản mới không và tải bản mới về. Không gửi gì về bạn hay máy của bạn. Tắt được trong Cài đặt, mục Chung.
 
 ## Gỡ app

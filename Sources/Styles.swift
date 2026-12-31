@@ -190,6 +190,6 @@ extension Art {
             switch n { case 0: for (j, q) in ["M-20 -8 C-14 -16 -4 -14 -3 -8 C-2 -3 -10 -4 -10 2 C-10 8 -16 6 -20 2 Z", "M2 -2 C8 -8 18 -4 20 2 C20 8 14 8 12 13 C8 16 4 10 5 6 C2 4 0 2 2 -2 Z", "M-8 12 C-4 10 2 14 0 20 L-8 20 Z", "M4 -18 C10 -18 14 -14 10 -12 C6 -11 2 -14 4 -18 Z"].enumerated() { i.f(q, j % 2 == 0 ? 0x6CC46A : 0x86D07A) }; for (x, y, w) in [(-10.0, -12.0, 9.0), (6, -9, 8), (-4, 5, 11), (10, 11, 7)] { i.f(oval(x, y, w, 1.5), 0xFFFFFF, 0.75); i.f(oval(x + 3, y - 1.4, w * 0.6, 1.3), 0xFFFFFF, 0.6) }
             case 1: for j in 0..<11 { let y = -20 + Double(j) * 4; i.s("M-24 \(y) C-10 \(y + 2) 8 \(y - 2) 24 \(y + 1)", j % 3 == 0 ? 0xFFF0D0 : j % 3 == 1 ? 0xB4502E : 0xF2A060, 1.2 + 1.6 * hash(j, 3), 0.6) }; i.f(oval(7, 6, 5, 2.8), 0xC0402A); i.s(oval(7, 6, 6.2, 3.8), 0xFFE0B0, 0.5)
             default: for j in 0..<9 { let x = -16 + 32 * hash(j, 1), y = -16 + 32 * hash(j, 2), r = 1.6 + 3.4 * hash(j, 3); i.f(oval(x, y, r, r * 0.9), 0x6A4EB8, 0.6); i.f(oval(x - 0.4, y - 0.5, r * 0.8, r * 0.7), 0xB49AF0, 0.7) } }
-            i.f(c.subtracting(oval(-7, -7, 24, 24)), 0x060818, 0.45) }; i.glow(-8, -9, 12, 0xFFFFFF, 0.3)
+            i.f(Path { p in p.addRect(CGRect(x: -26, y: -26, width: 52, height: 52)); p.addArc(center: CGPoint(x: -7, y: -7), radius: 24, startAngle: .zero, endAngle: .degrees(360), clockwise: true) }, 0x060818, 0.45) }; i.glow(-8, -9, 12, 0xFFFFFF, 0.3)
     }
 }

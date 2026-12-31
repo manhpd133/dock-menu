@@ -101,10 +101,10 @@ import SwiftUI
     }
 }
 
-struct UpdateSection: View {
+struct UpdateSection: Seen {
     @Bindable var s = Store.shared
     var u = Updater.shared
-    var body: some View {
+    var seen: some View {
         Section("Cập nhật") {
             Toggle(isOn: $s.config.autoUpdate) { Text("Tự động cập nhật"); Text(u.canInstall ? "Tải bản mới từ GitHub và cài khi bạn rời máy vài phút. Dock tắt rồi mở lại trong giây lát." : "Báo khi có bản mới. Bản đang dùng không tự cài được, bạn tải về rồi chép đè.") }
             LabeledContent {
@@ -132,15 +132,15 @@ struct UpdateSection: View {
 }
 
 /// Mở cùng máy. macOS có thể bắt duyệt trong System Settings, lúc đó chỉ đường cho người dùng.
-struct LoginToggle: View {
+struct LoginToggle: Seen {
     @State private var st = SystemDock.loginStatus
     @State private var failed = false
-    var body: some View {
-        Toggle(isOn: Binding(get: { st == .enabled || st == .requiresApproval }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
+    var seen: some View {
+        Toggle(isOn: Binding(get: { st != .off }, set: { failed = !SystemDock.setLogin($0); st = SystemDock.loginStatus })) {
             Text("Mở Dock Studio cùng máy"); Text("Dock Studio tự mở mỗi khi bạn đăng nhập vào máy.")
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in st = SystemDock.loginStatus }
-        if st == .requiresApproval || failed {
+        if st == .waiting || failed {
             HStack { Text(failed ? "macOS chưa nhận. Bạn thêm Dock Studio trong mục Login Items giúp." : "macOS đang chờ bạn cho phép trong mục Login Items.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở Login Items") { SystemDock.openLoginItems() } }
         }
     }

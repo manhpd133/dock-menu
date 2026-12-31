@@ -8,9 +8,9 @@ enum Tab: String, CaseIterable, Identifiable { case look, dock, widgets, workspa
 }
 @Observable final class SettingsNav { var tab: Tab? = .look }
 
-struct SettingsView: View {
+struct SettingsView: Seen {
     @Bindable var nav: SettingsNav
-    var body: some View {
+    var seen: some View {
         NavigationSplitView {
             List(Tab.allCases, selection: $nav.tab) { Label($0.title, systemImage: $0.symbol).tag($0) }.navigationSplitViewColumnWidth(170)
         } detail: {
@@ -20,9 +20,9 @@ struct SettingsView: View {
     }
 }
 
-struct ThemeSwatch: View {
+struct ThemeSwatch: Seen {
     var id: ThemeID; var selected: Bool
-    var body: some View {
+    var seen: some View {
         let t = Theme.all[id]!, k = 0.86, W = 212.0, H = 56.0
         VStack(alignment: .leading, spacing: 8) {
             ZStack {
@@ -45,9 +45,9 @@ struct ThemeSwatch: View {
         }.contentShape(Rectangle())
     }
 }
-struct ThemeGrid: View {
+struct ThemeGrid: Seen {
     var ids: [ThemeID]
-    var body: some View {
+    var seen: some View {
         LazyVGrid(columns: [GridItem(.flexible(), spacing: 14, alignment: .top), GridItem(.flexible(), alignment: .top)], spacing: 16) {
             ForEach(ids) { t in
                 Button { Store.shared.config.theme = t } label: { ThemeSwatch(id: t, selected: Store.shared.config.theme == t) }.buttonStyle(.plain)
@@ -57,9 +57,9 @@ struct ThemeGrid: View {
     }
 }
 
-struct LookTab: View {
+struct LookTab: Seen {
     @Bindable var s = Store.shared
-    var body: some View {
+    var seen: some View {
         Form {
             if s.config.theme == .ben { Section { Toggle(isOn: $s.config.showBoat) { Text("Thuyền trên mặt nước"); Text("Trôi từ trái sang phải trong một ngày. Khi hẹn giờ tập trung, thuyền đi theo phiên.") } } }
             Section {
@@ -74,9 +74,9 @@ struct LookTab: View {
     }
 }
 
-struct ReplaceToggle: View {
+struct ReplaceToggle: Seen {
     @Bindable var s = Store.shared
-    var body: some View {
+    var seen: some View {
         Toggle(isOn: Binding(get: { s.config.replaceDock }, set: { AppDelegate.shared.setReplace($0) })) {
             Text("Thay Dock của macOS"); Text("Dock cũ ẩn đi và Dock Studio mở cùng máy. Tắt mục này hoặc thoát Dock Studio thì Dock cũ trở lại như trước.")
         }.fixedSize(horizontal: false, vertical: true)
@@ -84,9 +84,9 @@ struct ReplaceToggle: View {
 }
 
 /// Chừa chỗ cho dock khi luôn hiện.
-struct RoomRow: View {
+struct RoomRow: Seen {
     @Bindable var s = Store.shared
-    var body: some View {
+    var seen: some View {
         Picker(selection: Binding(get: { s.config.room }, set: { s.config.room = $0; if $0 != .none, !AXIsProcessTrusted() { ask() } })) { ForEach(RoomMode.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text("Cửa sổ dừng ở đâu"); Text("Áp dụng cho cửa sổ phóng to hoặc xếp chạm đáy màn hình. Cửa sổ bạn tự kéo xuống thấp thì để yên.") }
         if s.config.room != .none { TimelineView(.periodic(from: .now, by: 2)) { _ in
             if !AXIsProcessTrusted() { HStack { Text("Cần quyền Trợ năng để co cửa sổ lại. Chưa cho phép thì cửa sổ vẫn nằm dưới dock.").font(.callout).foregroundStyle(.secondary); Spacer(); Button("Mở phần Trợ năng") { ask(); openPrivacy("Accessibility") } } }
@@ -95,14 +95,15 @@ struct RoomRow: View {
     private func ask() { AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue(): true] as CFDictionary) }
 }
 
-struct DockTab: View {
+struct DockTab: Seen {
     @Bindable var s = Store.shared
-    var body: some View {
+    var seen: some View {
         Form {
             Section { ReplaceToggle(); LoginToggle() }
             Section {
                 Picker(selection: $s.config.hideMode) { ForEach(HideMode.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text("Ẩn hiện"); Text(s.config.hideMode.detail) }
                 if s.config.hideMode == .always { RoomRow() }
+                Picker(selection: $s.config.smooth) { ForEach(Smooth.allCases, id: \.self) { Text($0.title).tag($0) } } label: { Text("Độ mượt của cảnh"); Text("Tự động là 60 hình một giây, riêng máy Intel chạy không kịp thì xuống 30 cho đều.") }
                 Toggle(isOn: $s.config.allScreens) { Text("Hiện trên mọi màn hình"); Text("Khi tắt, dock đi theo bạn: đưa chuột xuống mép dưới màn nào thì dock sang màn đó.") }
                 Toggle("Hiện ứng dụng đang mở chưa ghim", isOn: $s.config.showOtherRunning)
             }
@@ -123,10 +124,10 @@ struct DockTab: View {
     }
 }
 
-struct WorkspaceTab: View {
+struct WorkspaceTab: Seen {
     @Bindable var s = Store.shared
     static let symbols = ["sun.max", "paintbrush.pointed", "chevron.left.forwardslash.chevron.right", "briefcase", "book", "music.note", "gamecontroller", "house", "camera", "film", "graduationcap", "moon", "leaf", "bolt", "heart", "star"]
-    var body: some View {
+    var seen: some View {
         Form {
             Section {
                 Picker("Đang sửa", selection: $s.config.current) { ForEach(s.config.workspaces) { Label($0.name, systemImage: $0.symbol).tag($0.id) } }
@@ -146,7 +147,7 @@ struct WorkspaceTab: View {
             Section("Ứng dụng") {
                 List { ForEach(s.ws.apps, id: \.self) { p in
                     HStack { Image(nsImage: Apps.shared.icon(p)).resizable().frame(width: 24, height: 24); Text(Apps.shared.name(p)); Spacer(); Button { s.ws.apps.removeAll { $0 == p } } label: { Image(systemName: "minus.circle") }.buttonStyle(.borderless).accessibilityLabel("Bỏ \(Apps.shared.name(p))") }
-                }.onMove { s.ws.apps.move(fromOffsets: $0, toOffset: $1) } }
+                }.onMove { s.ws.apps.move(fromOffsets: $0, toOffset: $1) } }.rows(s.ws.apps.count)
                 HStack {
                     Button("Thêm ứng dụng…") { pick(apps: true) }
                     Button("Lấy từ Dock macOS") { let d = Store.systemDock().apps; s.ws.apps += d.filter { !s.ws.apps.contains($0) } }
@@ -166,8 +167,8 @@ struct WorkspaceTab: View {
     }
 }
 
-struct GeneralTab: View {
-    var body: some View {
+struct GeneralTab: Seen {
+    var seen: some View {
         Form {
             Section { LoginToggle() }
             UpdateSection()
@@ -183,9 +184,9 @@ struct GeneralTab: View {
     }
 }
 
-struct WelcomeView: View {
+struct WelcomeView: Seen {
     var done: () -> Void
-    var body: some View {
+    var seen: some View {
         VStack(alignment: .leading, spacing: 18) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Chào mừng tới Dock Studio").font(.system(size: 26, weight: .semibold))

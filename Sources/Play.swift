@@ -7,7 +7,7 @@ enum PlayKind: String, CaseIterable, Identifiable {
     static let menu: [PlayKind] = [.ball, .wand, .butterfly, .bubbles, .hide, .dance]
     var id: String { rawValue }
     var title: String { switch self { case .ball: "Ném bóng"; case .wand: "Cần câu"; case .butterfly: "Đuổi bướm"; case .bubbles: "Bong bóng"; case .hide: "Trốn tìm"; case .dance: "Nhảy múa"; case .tag: "Đuổi nhau" } }
-    var symbol: String { switch self { case .ball: "tennisball"; case .wand: "wand.and.rays"; case .butterfly: "camera.macro"; case .bubbles: "bubbles.and.sparkles"; case .hide: "eyes"; case .dance: "music.note"; case .tag: "hare" } }
+    var symbol: String { switch self { case .ball: sign("tennisball", "circle.circle"); case .wand: "wand.and.rays"; case .butterfly: "camera.macro"; case .bubbles: sign("bubbles.and.sparkles", "sparkles"); case .hide: "eyes"; case .dance: "music.note"; case .tag: "hare" } }
     var note: String { switch self { case .ball: "Chạy theo, tha bóng về"; case .wand: "Rê chuột trên dock để nhử"; case .butterfly: "Rình bướm, bướm đậu lên mũi"; case .bubbles: "Nhảy lên làm vỡ"; case .hide: "Bấm vào lúc thú ló đầu"; case .dance: "Cả đàn nhún theo nhịp"; case .tag: "" } }
 }
 
@@ -159,10 +159,10 @@ extension Pets {
 
 // MARK: - Vẽ đồ chơi
 
-struct ToyLayer: View {
+struct ToyLayer: Seen {
     var g: Game; var ground: Double; var k: Double
     private let H = DockController.windowH
-    var body: some View {
+    var seen: some View {
         ZStack(alignment: .topLeading) {
             switch g.kind {
             case .ball: at(g.x, g.y, 12 * k, 12 * k) { c, s in ballArt(c, s.width / 2, g.spin) }

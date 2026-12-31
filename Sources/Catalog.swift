@@ -73,12 +73,12 @@ struct Theme {
     func look(_ k: WidgetKind) -> TileLook {
         switch id {
         case .khay:
-            let c: [WidgetKind: UInt32] = [.music: 0xC9552F, .calendar: 0xEFE3C8, .clock: 0x7FA68C, .weather: 0x33486E, .system: 0xD9A441, .focus: 0x8C3B4A, .clipboard: 0x5E6B45, .voice: 0xF0D9B5, .capture: 0x4B6E7A, .pet: 0xB7C98F]
+            let c: [WidgetKind: UInt32] = [.music: 0xC9552F, .calendar: 0xEFE3C8, .clock: 0x7FA68C, .weather: 0x33486E, .system: 0xD9A441, .focus: 0x8C3B4A, .clipboard: 0x5E6B45, .voice: 0xF0D9B5, .capture: 0x4B6E7A, .pet: 0xB7C98F, .quota: 0x3E4C68]
             let light = [.calendar, .clock, .system, .voice, .pet].contains(k)
             return TileLook(fill: Color(hex: c[k]!), ink: light ? Color(hex: 0x231A14) : Color(hex: 0xFFF6E6), sub: light ? Color(hex: 0x231A14, 0.72) : Color(hex: 0xFFF6E6, 0.84), line: .black.opacity(0.25))
         case .caphe where k == .clock: return TileLook(fill: Color(hex: 0x26352D), ink: Color(hex: 0xF3F1E4), sub: Color(hex: 0xC3CFC2), line: Color(hex: 0xA87B4B))
         case .caurong, .saigonmua, .cyberpunk:
-            let c: [WidgetKind: UInt32] = [.music: 0xFF5FA2, .calendar: 0xFFC24B, .clock: 0x4FE3F0, .weather: 0x9D8CFF, .system: 0x6BF0A8, .focus: 0xFF7A59, .clipboard: 0x4FE3F0, .voice: 0xFF5F5F, .capture: 0x6BF0A8, .pet: 0xFFC24B]
+            let c: [WidgetKind: UInt32] = [.music: 0xFF5FA2, .calendar: 0xFFC24B, .clock: 0x4FE3F0, .weather: 0x9D8CFF, .system: 0x6BF0A8, .focus: 0xFF7A59, .clipboard: 0x4FE3F0, .voice: 0xFF5F5F, .capture: 0x6BF0A8, .pet: 0xFFC24B, .quota: 0x9D8CFF]
             var t = tile; t.line = Color(hex: c[k]!); return t
         default: return tile
         }

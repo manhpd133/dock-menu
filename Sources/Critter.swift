@@ -290,7 +290,7 @@ enum CritterSheet {
             var l = g; l.translateBy(x: (Double(i) + 0.44) * W, y: (Double(r) + 0.9) * H); l.scaleBy(x: z, y: z)
             Critter(kind: k, pose: .make(p, k), t: 1.3, phase: p == .run ? 0.66 : 0.3, mouth: p == .happy ? 1 : 0).draw(l) } } }
             .frame(width: W * Double(poses.count), height: H * Double(kinds.count)).background(Color(hex: 0xB9C7CC))
-        let r = ImageRenderer(content: v); r.scale = 1
+        let r = Snap(v, 1)
         if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
 }

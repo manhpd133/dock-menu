@@ -7,15 +7,15 @@ private extension View {
     /// Trượt lên xuống khi dock ẩn hiện, áp cho cả ba lớp như nhau.
     func onDock(_ s: DockState) -> some View {
         let th = Store.shared.theme
-        return offset(y: (1 - s.reveal) * (s.height + 60) + s.sink).opacity(s.reveal < 0.01 ? 0 : 1)
+        return offset(y: (1 - s.reveal) * (s.height + 60)).opacity(s.reveal < 0.01 ? 0 : 1)
             .environment(\.colorScheme, th.scheme ?? (NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light)).ignoresSafeArea()
     }
 }
 
 /// Nền dock, chỉ vẽ lại khi đổi cỡ hay đổi giao diện.
-struct DockBack: View {
+struct DockBack: Seen {
     var state: DockState
-    var body: some View {
+    var seen: some View {
         let th = Store.shared.theme
         ZStack(alignment: .topLeading) {
             Color.clear
@@ -27,10 +27,10 @@ struct DockBack: View {
 }
 
 /// Mọi thứ nhúc nhích: cảnh và thú vẽ chung trong một khung.
-struct DockLive: View {
+struct DockLive: Seen {
     var state: DockState
     private let H = DockController.windowH, M = DockController.margin
-    var body: some View {
+    var seen: some View {
         let th = Store.shared.theme, k = state.k, h = state.height, w = max(1, state.total), x0 = state.x0, p = Pets.shared, y = H - M - h - Scene.head * k
         let pets = state.primary && !p.hidden && !p.actors.isEmpty, scene = th.id != .ben && Scene.moves(th.id), pad = 60.0, n = pets || th.live || th.reactive ? state.frame : 0
         let playing = scene && Music.shared.playing, cars = scene ? Apps.shared.running.count : 0, groups = th.id == .khay ? groups : [], shape = DockShape(radius: th.radius * k, pixel: th.pixel)
@@ -44,7 +44,7 @@ struct DockLive: View {
             if scene || pets {
                 Canvas { g, _ in
                     _ = n
-                    if scene { g.scoped { l in l.translateBy(x: pad, y: y); l.clip(to: box(0, 0, w, h + Scene.head * k)); Pen(g: l, w: w, h: h, k: k, t: state.time, cursor: state.cursor * w, pull: state.pull, playing: playing, cars: cars, groups: groups, shape: shape).draw(th) } }
+                    if scene { g.scoped { l in l.translateBy(x: pad, y: y); Pen.framed(l, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: state.time, cursor: state.cursor * w, pull: state.pull, playing: playing, cars: cars, groups: groups, shape: shape, air: $1).draw(th) } } }
                     if pets { PetLayer.draws &+= 1; for a in p.actors { g.scoped { l in l.translateBy(x: pad - x0, y: 0); PetLayer.draw(l, a, p.scale(a, k)) } } }
                 }.frame(width: w + pad * 2, height: H).offset(x: x0 - pad)
             }
@@ -65,11 +65,11 @@ struct DockLive: View {
 }
 
 /// Hàng biểu tượng, tiện ích và nhãn. Nằm trên thú: biểu tượng phồng lên thì che chân thú, thú không đè lên app.
-struct DockView: View {
+struct DockView: Seen {
     var state: DockState
     private let H = DockController.windowH, M = DockController.margin
 
-    var body: some View {
+    var seen: some View {
         let th = Store.shared.theme
         ZStack(alignment: .topLeading) {
             Color.clear
@@ -113,26 +113,26 @@ struct DockView: View {
 }
 
 /// Tên và tâm trạng con thú đang rê chuột, đi theo nó.
-struct PetName: View {
+struct PetName: Seen {
     var state: DockState
-    var body: some View {
+    var seen: some View {
         let _ = state.frame
         if let id = state.petHover, let a = Pets.shared.actor(id), let d = Pets.shared.data(id) { Label1(text: "\(d.name): \((Pets.shared.mood[id] ?? "").lowercased())").fixedSize().position(x: a.x, y: DockController.windowH - a.ground - a.y - 62 * Pets.shared.scale(a, state.k)) }
     }
 }
 
-struct Label1: View {
+struct Label1: Seen {
     var text: String
-    var body: some View {
+    var seen: some View {
         Text(text).font(.system(size: 12.5, weight: .medium)).foregroundStyle(.white).lineLimit(1)
             .padding(.horizontal, 11).padding(.vertical, 5)
             .background(Color(hex: 0x17181B, 0.94), in: Capsule())
     }
 }
 
-struct RiverDock: View {
+struct RiverDock: Seen {
     var state: DockState
-    var body: some View {
+    var seen: some View {
         ZStack(alignment: .topLeading) {
             Shore(w: max(1, state.total), k: state.k, hour: River.hour).equatable().frame(width: max(1, state.total), height: Scene.head * state.k + 3)
             RiverSurface(water: state.water, frame: state.frame, hour: River.hour, radius: Store.shared.theme.radius * state.k, k: state.k)
@@ -141,9 +141,9 @@ struct RiverDock: View {
     }
 }
 
-struct BoatOnWater: View {
+struct BoatOnWater: Seen {
     var state: DockState
-    var body: some View {
+    var seen: some View {
         _ = state.frame
         let f = Focus.shared, hour = River.hour
         let p = f.active ? f.progress : hour / 24
@@ -155,11 +155,11 @@ struct BoatOnWater: View {
     }
 }
 
-struct SlotView: View {
+struct SlotView: Seen {
     var slot: Slot; var state: DockState; var theme: Theme
     private var bottomPad: Double { 12 * state.k }
 
-    var body: some View {
+    var seen: some View {
         switch slot.item {
         case .sep:
             Rectangle().fill(theme.separator).frame(width: 1, height: state.height * 0.5).padding(.bottom, state.height * 0.25)
@@ -210,11 +210,11 @@ struct SlotView: View {
 
 // MARK: - Tiện ích trên dock
 
-struct WidgetTile: View {
+struct WidgetTile: Seen {
     var kind: WidgetKind; var theme: Theme; var k: Double; var span = 0; var hovered = false
     func f(_ s: Double, _ w: Font.Weight = .medium) -> Font { .system(size: s * k, weight: w) }
 
-    var body: some View {
+    var seen: some View {
         sized.foregroundStyle(look.ink).lineLimit(1)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background { TileBack(theme: theme, look: look, kind: kind, k: k, hovered: hovered) }
@@ -235,7 +235,7 @@ struct WidgetTile: View {
                     Text(m.hasTrack ? m.artist : "Chưa phát").font(f(11)).foregroundStyle(look.sub)
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Image(systemName: m.playing ? "pause.fill" : "play.fill").font(.system(size: 14 * k)).frame(width: 22 * k)
-                    .contentTransition(.symbolEffect(.replace))
+                    .swapping()
             }.padding(.leading, 6 * k).padding(.trailing, 8 * k)
         case .calendar:
             TimelineView(.everyMinute) { t in
@@ -246,7 +246,7 @@ struct WidgetTile: View {
                         Text("\(c.day!)").font(f(21, .semibold)).monospacedDigit()
                     }.frame(width: 32 * k)
                     VStack(alignment: .leading, spacing: 1 * k) {
-                        if a.status != .fullAccess { let l = Agenda.lunarDay(t.date); Text("Âm lịch").font(f(12.5, .semibold)); Text("\(l.day) tháng \(l.month)").font(f(11)).foregroundStyle(look.sub) }
+                        if !a.granted { let l = Agenda.lunarDay(t.date); Text("Âm lịch").font(f(12.5, .semibold)); Text("\(l.day) tháng \(l.month)").font(f(11)).foregroundStyle(look.sub) }
                         else if let n = a.next { Text(n.title).font(f(12.5, .semibold)); Text(VN.when(n)).font(f(11)).foregroundStyle(look.sub) }
                         else { Text("Không có lịch").font(f(12.5, .semibold)); Text("14 ngày tới trống").font(f(11)).foregroundStyle(look.sub) }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -269,6 +269,7 @@ struct WidgetTile: View {
                 }
                 Text(w.failed ? "Mất kết nối" : w.temp == nil ? "Đang tải" : Weather.text(w.code)).font(f(11)).foregroundStyle(look.sub)
             }.padding(.horizontal, 6 * k)
+        case .quota: quota
         case .system:
             let s = SystemStats.shared
             VStack(spacing: 5 * k) {
@@ -321,9 +322,9 @@ struct WidgetTile: View {
     }
 }
 
-struct ArtView: View {
+struct ArtView: Seen {
     var size: Double; var radius: Double
-    var body: some View {
+    var seen: some View {
         let m = Music.shared, s = RoundedRectangle(cornerRadius: max(3, radius), style: .continuous)
         Group {
             if let a = m.art { Image(nsImage: a).resizable().scaledToFill() }
@@ -333,9 +334,9 @@ struct ArtView: View {
     }
 }
 
-struct TileBack: View {
+struct TileBack: Seen {
     var theme: Theme; var look: TileLook; var kind: WidgetKind; var k: Double; var hovered: Bool
-    var body: some View {
+    var seen: some View {
         let s = DockShape(radius: theme.tileRadius * k, pixel: theme.pixel)
         s.fill(look.fill).overlay(s.fill(look.ink.opacity(hovered ? 0.09 : 0)))
             .overlay { s.strokeBorder(look.line, lineWidth: theme.pixel ? 2 * k : theme.id == .caphe && kind == .clock ? 2.5 * k : 1) }

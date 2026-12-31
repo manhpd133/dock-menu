@@ -56,7 +56,7 @@ enum AppMenu {
     static func isSettings(_ c: Cmd) -> Bool { c.key == "," && c.sub == nil && c.enabled }
 
     static func press(_ path: String, _ e: AXUIElement) {
-        let a = Apps.shared.app(path); if a?.isHidden == true { a?.unhide() }; a?.activate()
+        let a = Apps.shared.app(path); if a?.isHidden == true { a?.unhide() }; a?.bring()
         // Nhiều app chỉ cho bấm lệnh khi đã lên phía trước.
         func go(_ left: Int) {
             DispatchQueue.global(qos: .userInitiated).asyncAfter(deadline: .now() + 0.2) { if AXUIElementPerformAction(e, kAXPressAction as CFString) != .success, left > 0 { go(left - 1) } }

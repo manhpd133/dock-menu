@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Nền dock của mọi theme trừ Bến sông. Khung vẽ cao hơn dock một đoạn `head` để cảnh có chỗ đứng trên mép.
-struct Scene: View {
+struct Scene: Seen {
     static let head = 64.0, small = 320.0       // khung xem trước chỉ cần một đoạn nền
     var theme: Theme
     var w: Double; var h: Double; var k: Double
@@ -12,15 +12,15 @@ struct Scene: View {
     var still = false           // chỉ vẽ nền đứng yên, phần động do DockLive vẽ
     static func moves(_ id: ThemeID) -> Bool { ![.kinh, .kinhtrong, .suong, .muc].contains(id) }
 
-    var body: some View {
+    var seen: some View {
         let shape = DockShape(radius: theme.radius * k, pixel: theme.pixel)
         let up = theme.id == .beca ? 28 * k : 0
         ZStack(alignment: .topLeading) {
             Group {
                 switch theme.id {
-                case .kinh: Color.clear.glassEffect(.regular, in: shape)
-                case .kinhtrong: Color.clear.glassEffect(.clear, in: shape).overlay(shape.strokeBorder(.white.opacity(0.35), lineWidth: 1))
-                case .suong: Color.clear.glassEffect(.regular, in: shape).overlay(shape.fill(LinearGradient(colors: [Color(hex: 0xF7FAFB, 0.86), Color(hex: 0xDCE7EB, 0.78)], startPoint: .top, endPoint: .bottom))).overlay(shape.strokeBorder(.white, lineWidth: 1.2))
+                case .kinh: Color.clear.glass(shape.radius)
+                case .kinhtrong: Color.clear.glass(shape.radius, clear: true).overlay(shape.strokeBorder(.white.opacity(0.35), lineWidth: 1))
+                case .suong: Color.clear.glass(shape.radius).overlay(shape.fill(LinearGradient(colors: [Color(hex: 0xF7FAFB, 0.86), Color(hex: 0xDCE7EB, 0.78)], startPoint: .top, endPoint: .bottom))).overlay(shape.strokeBorder(.white, lineWidth: 1.2))
                 case .muc: shape.fill(Color(hex: 0x0D0E10)).overlay(shape.strokeBorder(.white.opacity(0.09)))
                 default:
                     // Hoạ tiết đứng yên theo màn hình, chỉ khuôn dock nở ra nên không phải vẽ lại khi phóng to.
@@ -30,7 +30,10 @@ struct Scene: View {
             }
             .frame(width: w, height: h + up).offset(y: Self.head * k - up)
             if !still, Self.moves(theme.id) {
-                Canvas { g, _ in Pen(g: g, w: w, h: h, k: k, t: t, cursor: cursor * w, pull: pull, playing: playing, cars: cars, groups: groups, shape: shape).draw(theme) }
+                // Khung vẽ rộng hơn cảnh `out` điểm, để lửa và nước của rồng bay ra ngoài mép mà không bị cắt.
+                let out = theme.id == .caurong && w > Self.small ? 60.0 : 0
+                Canvas { g, _ in g.scoped { l in l.translateBy(x: out, y: out); Pen.framed(l, w, h, k) { Pen(g: $0, w: w, h: h, k: k, t: t, cursor: cursor * w, pull: pull, playing: playing, cars: cars, groups: groups, shape: shape, air: out > 0 ? $1 : nil).draw(theme) } } }
+                    .frame(width: w + out * 2, height: h + Self.head * k + out * 2).offset(x: -out, y: -out)
             }
         }
         .frame(width: w, height: h + Self.head * k, alignment: .topLeading)
@@ -44,7 +47,7 @@ func hash(_ i: Int, _ s: Int = 0) -> Double { var z = UInt64(bitPattern: Int64(i
 
 // MARK: - Hoạ tiết tĩnh
 
-struct Backdrop: View {
+struct Backdrop: Seen {
     var id: ThemeID; var k: Double
     private static var cache: [(key: String, img: Image)] = []
     static func purge() { cache = [] }
@@ -52,8 +55,7 @@ struct Backdrop: View {
     @MainActor static func image(_ id: ThemeID, _ k: Double, _ h: Double, wide: Bool = true) -> Image {
         let key = "\(id.rawValue) \((k * 200).rounded()) \((h * 2).rounded()) \(wide)"
         if let c = cache.first(where: { $0.key == key }) { return c.img }
-        let r = ImageRenderer(content: Backdrop(id: id, k: k).frame(width: 3400, height: h)); r.scale = 2
-        guard var c = r.cgImage else { return Image(systemName: "square") }
+        guard var c = shot(id, k, h, wide ? 3400 : Scene.small) else { return Image(systemName: "square") }
         if !wide { // chép riêng đoạn đầu, không giữ lại ảnh lớn
             let W = Int(Scene.small * 2), x = CGContext(data: nil, width: W, height: c.height, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
             if let p = c.cropping(to: CGRect(x: 0, y: 0, width: W, height: c.height)), let x { x.draw(p, in: CGRect(x: 0, y: 0, width: W, height: c.height)); c = x.makeImage() ?? c }
@@ -61,9 +63,22 @@ struct Backdrop: View {
         let i = Image(decorative: c, scale: 2); cache.append((key, i)); let big = cache.indices.filter { cache[$0].key.hasSuffix("true") }; if big.count > 2 { cache.remove(at: big[0]) }
         if cache.count > 40 { cache.removeFirst(10) }; return i
     }
+    @MainActor static func shot(_ id: ThemeID, _ k: Double, _ h: Double, _ w: Double, tiled: Bool = true) -> CGImage? {
+        let full = Backdrop(id: id, k: k).frame(width: 3400, height: h)
+        if #available(macOS 13, *), !Machine.old { return Snap(full, 2).cgImage }
+        guard tiled else { return Snap(full, 2).cgImage }
+        // macOS 12 tô bằng CPU: một nét có hàng nghìn mảnh trải dài cả nền mất vài giây, nên chia nền thành từng đoạn ngắn.
+        let step = 100.0
+        guard let x = CGContext(data: nil, width: Int(w * 2), height: Int(h * 2), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        for a in stride(from: 0, to: w, by: step) {
+            guard let p = Snap(full.offset(x: -a).frame(width: step, height: h, alignment: .topLeading).clipped(), 2).cgImage else { return nil }
+            x.draw(p, in: CGRect(x: a * 2, y: Double(x.height - p.height), width: Double(p.width), height: Double(p.height)))
+        }
+        return x.makeImage()
+    }
     func v(_ c: [UInt32], _ s: CGSize) -> GraphicsContext.Shading { .linearGradient(Gradient(colors: c.map { Color(hex: $0) }), startPoint: .zero, endPoint: CGPoint(x: 0, y: s.height)) }
 
-    var body: some View {
+    var seen: some View {
         Canvas { g, s in
             let all = box(0, 0, s.width, s.height), H = s.height; var r = RNG(s: 91)
             switch id {
@@ -184,6 +199,9 @@ struct Pen {
     let cursor: Double, pull: Double
     let playing: Bool, cars: Int, groups: [ClosedRange<Double>]
     let shape: DockShape
+    var air: GraphicsContext? = nil         // cùng toạ độ nhưng không bị cắt theo mép dock
+    /// Cảnh bị cắt theo khung của dock; `air` thì không.
+    static func framed(_ g: GraphicsContext, _ w: Double, _ h: Double, _ k: Double, _ f: (GraphicsContext, GraphicsContext) -> Void) { g.scoped { l in l.clip(to: box(0, 0, w, h + Scene.head * k)); f(l, g) } }
     var top: Double { Scene.head * k }
     var bot: Double { top + h }
     var body: Path { shape.path(in: CGRect(x: 0, y: top, width: w, height: h)) }

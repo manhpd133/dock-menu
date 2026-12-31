@@ -68,12 +68,13 @@ enum Media {
     private func restoreInput() { if let o = oldInput { _ = AudioIO.shared.useInput(o); oldInput = nil } }
     /// Dock Studio tự ghi vào thư mục Nhạc.
     private func own() {
+        if cfg.voiceSystem, !Machine.hears { fail("Ghi tiếng của máy cần macOS 13 trở lên."); return }
         guard cfg.voiceMic || cfg.voiceSystem else { fail("Chọn đầu vào hoặc đầu ra để ghi."); return }
         if cfg.voiceSystem, !ScreenAccess.shared.ask() { fail("Để ghi tiếng của máy, Dock Studio cần quyền Ghi màn hình."); return }
         starting = true
         guard cfg.voiceMic else { begin(); return }
         // macOS hoãn hộp thoại xin quyền nếu ứng dụng không ở phía trước.
-        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }
+        if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { front() }
         AVCaptureDevice.requestAccess(for: .audio) { ok in DispatchQueue.main.async { ok ? self.begin() : self.fail("Dock Studio chưa được dùng micro.") } }
     }
     private func begin() {
@@ -139,7 +140,7 @@ enum Media {
     /// Trả về true khi đã có quyền. Chưa có thì xin, rồi chờ người dùng bật.
     func ask() -> Bool {
         missing = !granted
-        if missing { NSApp.activate(); CGRequestScreenCaptureAccess(); wait() }
+        if missing { front(); CGRequestScreenCaptureAccess(); wait() }
         return !missing
     }
     func open() { openPrivacy("ScreenCapture"); wait() }
@@ -158,8 +159,8 @@ enum Media {
     private let fake = ProcessInfo.processInfo.environment["BEN_HOME"] != nil
 }
 
-struct AccessNote: View {
-    var body: some View {
+struct AccessNote: Seen {
+    var seen: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Dock Studio cần quyền ghi màn hình (Screen & System Audio Recording). Bật công tắc cạnh tên Dock Studio, app sẽ tự mở lại để dùng được ngay.").font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
             Button("Mở phần Ghi màn hình") { ScreenAccess.shared.open() }
@@ -171,14 +172,14 @@ struct AccessNote: View {
 
 enum ShotMode { case region, window, full }
 
-@Observable final class Capture: NSObject, SCStreamDelegate, SCRecordingOutputDelegate, SCContentSharingPickerObserver {
+@Observable final class Capture: NSObject, SCStreamDelegate {
     static let shared = Capture()
     var since: Date?
     var starting = false
     var files: [URL] = []
     var error = ""
     @ObservationIgnored private var stream: SCStream?
-    @ObservationIgnored private var output: SCRecordingOutput?
+    @ObservationIgnored private var output: Reel?
     @ObservationIgnored private var url: URL?
     @ObservationIgnored private var failed = false
     @ObservationIgnored private var waiters: [() -> Void] = []
@@ -219,10 +220,9 @@ enum ShotMode { case region, window, full }
     func record(_ mode: ShotMode) {
         guard !on, !starting else { return }
         Popup.shared.close(); error = ""
-        if mode == .window { // bảng chọn của macOS, tự cấp quyền cho đúng cửa sổ được chọn
-            let k = SCContentSharingPicker.shared; k.add(self); k.isActive = true
-            var c = SCContentSharingPickerConfiguration(); c.allowedPickerModes = [.singleWindow]; k.defaultConfiguration = c
-            k.present(using: .window); return
+        if mode == .window {
+            if #available(macOS 14, *), !Machine.old { WindowPicker.shared.show(); return }       // bảng chọn của macOS, tự cấp quyền cho đúng cửa sổ được chọn
+            guard allowed() else { return }; WindowMenu.show(); return
         }
         guard allowed() else { return }
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.screens[0]
@@ -240,38 +240,33 @@ enum ShotMode { case region, window, full }
             } catch { self.fail(error) }
         } }
     }
-    func contentSharingPicker(_ p: SCContentSharingPicker, didUpdateWith f: SCContentFilter, for s: SCStream?) {
-        DispatchQueue.main.async {
-            p.isActive = false; p.remove(self); guard !self.on, !self.starting else { return }
-            self.starting = true
-            Countdown.run(self.cfg.shotDelay) { Task { @MainActor in do { try await self.begin(f, f.contentRect.size, Double(f.pointPixelScale), nil) } catch { self.fail(error) } } }
-        }
+    /// Đã chọn được cửa sổ để quay.
+    fileprivate func chosen(_ f: SCContentFilter, _ size: CGSize, _ scale: Double) {
+        guard !on, !starting else { return }; starting = true
+        Countdown.run(cfg.shotDelay) { Task { @MainActor in do { try await self.begin(f, size, scale, nil) } catch { self.fail(error) } } }
     }
-    func contentSharingPicker(_ p: SCContentSharingPicker, didCancelFor s: SCStream?) { DispatchQueue.main.async { p.isActive = false; p.remove(self) } }
-    func contentSharingPickerStartDidFailWithError(_ e: Error) { DispatchQueue.main.async { self.fail(e) } }
 
     @MainActor private func begin(_ f: SCContentFilter, _ size: CGSize, _ scale: Double, _ r: CGRect?) async throws {
-        if cfg.recMic { if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { NSApp.activate() }; guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain: "ben", code: 1, userInfo: [NSLocalizedDescriptionKey: "Dock Studio chưa được dùng micro. Chọn Không ghi ở Đầu vào hoặc cấp quyền trong Cài đặt hệ thống."]) } }
+        if cfg.recMic { if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { front() }; guard await AVCaptureDevice.requestAccess(for: .audio) else { throw NSError(domain: "ben", code: 1, userInfo: [NSLocalizedDescriptionKey: "Dock Studio chưa được dùng micro. Chọn Không ghi ở Đầu vào hoặc cấp quyền trong Cài đặt hệ thống."]) } }
         let c = SCStreamConfiguration()
         c.width = max(2, Int(size.width * scale) / 2 * 2); c.height = max(2, Int(size.height * scale) / 2 * 2)
         if let r { c.sourceRect = r }
         c.minimumFrameInterval = CMTime(value: 1, timescale: 60); c.showsCursor = cfg.recCursor
-        c.capturesAudio = cfg.recSystemAudio; c.captureMicrophone = cfg.recMic
-        if cfg.recMic { c.microphoneCaptureDeviceID = AudioIO.shared.mic(cfg.micID)?.uniqueID }
-        let u = try Media.new("Quay", "mp4", Media.shots), o = SCRecordingOutputConfiguration()
-        o.outputURL = u; o.outputFileType = .mp4
-        o.videoCodecType = c.width > 4096 || c.height > 2304 ? .hevc : .h264
-        let s = SCStream(filter: f, configuration: c, delegate: self), out = SCRecordingOutput(configuration: o, delegate: self)
-        try s.addRecordingOutput(out)
+        let hears = cfg.recSystemAudio && Machine.hears; if #available(macOS 13, *) { c.capturesAudio = hears }
+        let u = try Media.new("Quay", "mp4", Media.shots)
+        let out = try Reels.make(ReelSetup(url: u, width: c.width, height: c.height, system: hears, mic: cfg.recMic ? AudioIO.shared.mic(cfg.micID) : nil, hevc: c.width > 4096 || c.height > 2304,
+            done: { [weak self] in guard let self, self.url == u else { return }; self.finish() }, broke: { [weak self] e in guard let self, self.url == u, self.stream != nil else { return }; self.fail(e) }), c)
+        let s = SCStream(filter: f, configuration: c, delegate: self)
+        try out.attach(s)
         stream = s; output = out; url = u; failed = false
-        try await s.startCapture()
+        try await s.startCapture(); try await out.rolling()
         starting = false; since = Date(); AppDelegate.shared.recordingChanged()
     }
     func stop(_ done: (() -> Void)? = nil) {
         if let done { waiters.append(done) }
         guard let s = stream, on else { flush(); return }
         since = nil; starting = true; AppDelegate.shared.recordingChanged()
-        s.stopCapture { _ in }
+        let o = output; s.stopCapture { _ in o?.close() }
         // Phòng khi hệ thống không báo xong.
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { if self.stream === s { self.finish() } }
     }
@@ -285,15 +280,44 @@ enum ShotMode { case region, window, full }
         }
     }
     private func flush() { let w = waiters; waiters = []; DispatchQueue.main.async { w.forEach { $0() } } }
-    private func fail(_ e: Error) {
+    fileprivate func fail(_ e: Error) {
         failed = true; error = (e as NSError).domain == "ben" ? e.localizedDescription : "Không quay được: \(e.localizedDescription)"
         stream = nil; output = nil; since = nil; starting = false; AppDelegate.shared.recordingChanged(); present(); flush()
     }
-    func recordingOutputDidFinishRecording(_ o: SCRecordingOutput) { DispatchQueue.main.async { self.finish() } }
-    func recordingOutput(_ o: SCRecordingOutput, didFailWithError e: Error) { DispatchQueue.main.async { if self.stream != nil { self.fail(e) } } }
     /// Người dùng dừng từ thanh menu của macOS, hoặc cửa sổ đang quay bị đóng.
-    func stream(_ s: SCStream, didStopWithError e: Error) { DispatchQueue.main.async { guard self.stream === s else { return }; self.since = nil; AppDelegate.shared.recordingChanged(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if self.stream === s { self.finish() } } } }
+    func stream(_ s: SCStream, didStopWithError e: Error) { DispatchQueue.main.async { guard self.stream === s else { return }; self.output?.close(); self.since = nil; AppDelegate.shared.recordingChanged(); DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if self.stream === s { self.finish() } } } }
     func remove(_ u: URL) { NSWorkspace.shared.recycle([u]) { _, _ in DispatchQueue.main.async { self.reload() } } }
+}
+
+@available(macOS 14, *) private final class WindowPicker: NSObject, SCContentSharingPickerObserver {
+    static let shared = WindowPicker()
+    func show() {
+        let k = SCContentSharingPicker.shared; k.add(self); k.isActive = true
+        var c = SCContentSharingPickerConfiguration(); c.allowedPickerModes = [.singleWindow]; k.defaultConfiguration = c
+        k.present(using: .window)
+    }
+    func contentSharingPicker(_ p: SCContentSharingPicker, didUpdateWith f: SCContentFilter, for s: SCStream?) {
+        DispatchQueue.main.async { p.isActive = false; p.remove(self); Capture.shared.chosen(f, f.contentRect.size, Double(f.pointPixelScale)) }
+    }
+    func contentSharingPicker(_ p: SCContentSharingPicker, didCancelFor s: SCStream?) { DispatchQueue.main.async { p.isActive = false; p.remove(self) } }
+    func contentSharingPickerStartDidFailWithError(_ e: Error) { DispatchQueue.main.async { Capture.shared.fail(e) } }
+}
+/// macOS 12 và 13 chưa có bảng chọn cửa sổ, nên liệt kê các cửa sổ đang mở trong một menu.
+private final class WindowMenu: NSObject {
+    static let shared = WindowMenu(); private var list: [SCWindow] = []
+    static func show() { Task { @MainActor in
+        guard let c = try? await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true) else { return }
+        let l = c.windows.filter { $0.windowLayer == 0 && $0.frame.width > 100 && $0.frame.height > 60 && $0.owningApplication?.processID != getpid() }; shared.list = l
+        let m = NSMenu(); for (i, w) in l.enumerated() { let app = w.owningApplication?.applicationName ?? "", t = w.title ?? ""
+            let x = NSMenuItem(title: t.isEmpty || t == app ? app : "\(app): \(t.prefix(50))", action: #selector(pick(_:)), keyEquivalent: ""); x.target = shared; x.tag = i; m.addItem(x) }
+        if l.isEmpty { m.addItem(NSMenuItem(title: "Không có cửa sổ nào đang mở", action: nil, keyEquivalent: "")) }
+        m.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    } }
+    @objc private func pick(_ x: NSMenuItem) {
+        guard list.indices.contains(x.tag) else { return }; let w = list[x.tag]
+        let at = CGPoint(x: w.frame.midX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - w.frame.midY)
+        Capture.shared.chosen(SCContentFilter(desktopIndependentWindow: w), w.frame.size, Double(NSScreen.screens.first { $0.frame.contains(at) }?.backingScaleFactor ?? 2))
+    }
 }
 
 /// Số đếm ngược giữa màn hình, tắt hẳn trước khi chụp nên không lọt vào hình.
@@ -363,9 +387,9 @@ final class RegionPicker: NSView {
 
 // MARK: - Bảng
 
-struct VoicePanel: View {
+struct VoicePanel: Seen {
     @Bindable var st = Store.shared
-    var body: some View {
+    var seen: some View {
         let v = Voice.shared
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .center, spacing: 14) {
@@ -402,17 +426,17 @@ struct VoicePanel: View {
     }
 }
 
-struct Bars: View {
+struct Bars: Seen {
     var levels: [Double]; var color: Color
-    var body: some View {
+    var seen: some View {
         Canvas { g, s in let n = levels.count, d = s.width / Double(n)
             for (i, v) in levels.enumerated() { let h = max(2.5, v * s.height); g.fill(Path(roundedRect: CGRect(x: Double(i) * d, y: (s.height - h) / 2, width: d * 0.58, height: h), cornerRadius: d * 0.29), with: .color(color)) } }
     }
 }
 
-struct CapturePanel: View {
+struct CapturePanel: Seen {
     @Bindable var st = Store.shared
-    var body: some View {
+    var seen: some View {
         let c = Capture.shared
         VStack(alignment: .leading, spacing: 14) {
             if ScreenAccess.shared.missing && !c.on { AccessNote(); Divider() }
@@ -429,7 +453,7 @@ struct CapturePanel: View {
                 VStack(spacing: 9) {
                     opt("Chép ảnh vào bảng nhớ tạm", $st.config.shotCopy)
                     opt("Hiện con trỏ trong video", $st.config.recCursor)
-                    HStack { Text("Hẹn giờ"); Spacer(); Picker("", selection: $st.config.shotDelay) { Text("Không").tag(0); Text("3 giây").tag(3); Text("5 giây").tag(5); Text("10 giây").tag(10) }.labelsHidden().fixedSize() }
+                    HStack { Text("Hẹn giờ"); Spacer(); SwiftUI.Picker("", selection: $st.config.shotDelay) { Text("Không").tag(0); Text("3 giây").tag(3); Text("5 giây").tag(5); Text("10 giây").tag(10) }.labelsHidden().fixedSize() }
                 }.font(.system(size: 13))
             }
             if !c.error.isEmpty { Text(c.error).font(.system(size: 13)).foregroundStyle(Theme.dim).fixedSize(horizontal: false, vertical: true) }
@@ -449,7 +473,7 @@ struct CapturePanel: View {
             }
         }.frame(width: 336).onAppear { c.reload(); ScreenAccess.shared.missing = !ScreenAccess.shared.granted }
     }
-    private func opt(_ t: String, _ b: Binding<Bool>) -> some View { HStack { Text(t); Spacer(); Toggle("", isOn: b).labelsHidden().toggleStyle(.switch).tint(Color(hex: 0x34B45A)).controlSize(.mini).accessibilityLabel(t) } }
+    private func opt(_ t: String, _ b: Binding<Bool>) -> some View { HStack { Text(t); Spacer(); SwiftUI.Toggle("", isOn: b).labelsHidden().toggleStyle(.switch).tint(Color(hex: 0x34B45A)).controlSize(.mini).accessibilityLabel(t) } }
     private func row(_ t: String, _ b: [(String, String, () -> Void)]) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(t).font(.system(size: 14, weight: .semibold))

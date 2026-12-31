@@ -44,9 +44,9 @@ import SwiftUI
     }
 }
 
-struct GhostTile: View {
+struct GhostTile: Seen {
     var kind: WidgetKind
-    var body: some View {
+    var seen: some View {
         let a = Arranger.shared, th = Store.shared.theme, k = AppDelegate.shared.tileScale, n = Store.shared.ws.span(kind)
         VStack(spacing: 8) {
             Label1(text: a.over ? kind.title : a.fromDock ? "Thả để bỏ khỏi Dock" : "Kéo xuống Dock để thêm").fixedSize()
@@ -83,10 +83,10 @@ struct DragSource: NSViewRepresentable {
 // MARK: - Bảng chọn
 
 /// Một đoạn dock theo theme, làm nền xem trước.
-struct DockStrip: View {
+struct DockStrip: Seen {
     var id: ThemeID; var W: Double; var H: Double; var k: Double
     private static let water = Water()
-    var body: some View {
+    var seen: some View {
         switch id {
         case .ben: ZStack(alignment: .bottomLeading) { Shore(w: W, k: k, hour: River.hour).frame(width: W, height: 50).offset(y: 2 - H); RiverSurface(water: Self.water, frame: 0, hour: River.hour, radius: 20, k: k).frame(width: W, height: H + 10) }
         case .kinh, .kinhtrong: RoundedRectangle(cornerRadius: 22, style: .continuous).fill(.white.opacity(id == .kinh ? 0.45 : 0.14)).overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(.white.opacity(0.7))).frame(width: W, height: H)
@@ -96,9 +96,9 @@ struct DockStrip: View {
     }
 }
 
-struct SizePicker: View {
+struct SizePicker: Seen {
     var kind: WidgetKind
-    var body: some View {
+    var seen: some View {
         let n = Store.shared.ws.span(kind)
         HStack(spacing: 5) { ForEach(Array(kind.sizes), id: \.self) { i in
             Button { Store.shared.ws.setSpan(kind, i) } label: {
@@ -112,9 +112,9 @@ struct SizePicker: View {
     }
 }
 
-struct WidgetCard: View {
+struct WidgetCard: Seen {
     var kind: WidgetKind
-    var body: some View {
+    var seen: some View {
         let s = Store.shared, th = s.theme, n = s.ws.span(kind), on = s.ws.widgets.contains(kind), k = 0.98
         VStack(alignment: .leading, spacing: 10) {
             GeometryReader { g in
@@ -139,14 +139,14 @@ struct WidgetCard: View {
     }
 }
 
-struct WidgetTab: View {
+struct WidgetTab: Seen {
     @Bindable var s = Store.shared
-    var body: some View {
+    var seen: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(alignment: .top, spacing: 16) {
                     Text("Kéo một thẻ xuống dock để thêm. Trên dock, kéo sang hai bên để đổi chỗ, kéo ra ngoài để bỏ, bấm vào thẻ để đổi cỡ.").font(.system(size: 13)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, alignment: .leading)
-                    if s.config.workspaces.count > 1 { Picker("Không gian", selection: $s.config.current) { ForEach(s.config.workspaces) { Label($0.name, systemImage: $0.symbol).tag($0.id) } }.labelsHidden().fixedSize() }
+                    if s.config.workspaces.count > 1 { SwiftUI.Picker("Không gian", selection: $s.config.current) { ForEach(s.config.workspaces) { Label($0.name, systemImage: $0.symbol).tag($0.id) } }.labelsHidden().fixedSize() }
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 254), spacing: 18, alignment: .top)], alignment: .leading, spacing: 24) { ForEach(WidgetKind.allCases) { WidgetCard(kind: $0) } }
             }.padding(20)
@@ -164,6 +164,6 @@ struct WidgetTab: View {
         Music.shared.title = "Chuyện đôi ta"; Music.shared.artist = "Emcee L, Muộii"; Music.shared.playing = true; Clipboard.shared.clips = [.init(text: "Gửi báo giá cho khách trước 5 giờ chiều thứ sáu nhé")]
         let v = VStack(alignment: .leading, spacing: 8) { ForEach(WidgetKind.allCases) { k in HStack(spacing: 6) { ForEach(Array(k.sizes), id: \.self) { n in WidgetTile(kind: k, theme: t, k: 1, span: n).frame(width: WidgetKind.width(n), height: 53) } } } }
             .padding(16).background(id == .ben ? River.colors(River.hour).bottom : t.panel ?? (t.scheme == .light ? Color(white: 0.9) : Color(hex: 0x55626A))).environment(\.colorScheme, t.scheme ?? .light)
-        let r = ImageRenderer(content: v); r.scale = 2; if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
+        let r = Snap(v, 2); if let c = r.cgImage { try? NSBitmapImageRep(cgImage: c).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path)) }
     }
 }
