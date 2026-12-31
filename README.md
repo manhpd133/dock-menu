@@ -4,7 +4,7 @@
 
 Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện ích và cả thú nuôi. Hoàn toàn miễn phí.
 
-**[Tải Dock Studio](https://github.com/kiichingo/dock-studio/releases/latest)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
+**[Tải Dock Studio](https://github.com/manhpd133/dock-menu/releases/latest)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
 ![Mười giao diện lịch sử Việt Nam](docs/09-lich-su.png)
 
@@ -25,7 +25,7 @@ Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện �
 
 ## Cài đặt
 
-1. Tải tệp `.zip` ở [trang tải](https://github.com/kiichingo/dock-studio/releases/latest), mở ra, kéo **Dock Studio** vào thư mục Applications.
+1. Tải tệp `.zip` ở [trang tải](https://github.com/manhpd133/dock-menu/releases/latest), mở ra, kéo **Dock Studio** vào thư mục Applications.
 2. Mở app. Lần đầu macOS sẽ chặn vì app chưa được Apple xác nhận (chưa notarize).
 3. Vào **System Settings > Privacy & Security**, kéo xuống dưới, bấm **Open Anyway** cạnh dòng Dock Studio.
 

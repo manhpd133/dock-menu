@@ -1,6 +1,6 @@
 # Nhật ký cập nhật
 
-Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/kiichingo/dock-studio/releases).
+Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/manhpd133/dock-menu/releases).
 
 ## Chưa phát hành
 

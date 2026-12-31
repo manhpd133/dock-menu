@@ -15,8 +15,8 @@ import SwiftUI
     @ObservationIgnored private var checked = Date.distantPast
 
     private static let env = ProcessInfo.processInfo.environment
-    /// Gọi kho theo mã số để đổi tên tài khoản hay tên kho vẫn tìm thấy.
-    private static let feed = URL(string: env["BEN_FEED"] ?? "https://api.github.com/repositories/1517694046/releases/latest")!
+    /// Kho manhpd133/dock-menu. Gọi theo mã số để đổi tên tài khoản hay tên kho vẫn tìm thấy.
+    private static let feed = URL(string: env["BEN_FEED"] ?? "https://api.github.com/repositories/1518995465/releases/latest")!
     static let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static func newer(_ a: String, than b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
 
@@ -49,7 +49,9 @@ import SwiftUI
         guard step != .checking, step != .loading, step != .ready else { return }
         step = .checking; checked = Date()
         var q = URLRequest(url: Self.feed, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20); q.setValue("DockStudio", forHTTPHeaderField: "User-Agent")
-        guard let (d, _) = try? await URLSession.shared.data(for: q), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let tag = o["tag_name"] as? String,
+        let got = try? await URLSession.shared.data(for: q)
+        if (got?.1 as? HTTPURLResponse)?.statusCode == 404 { step = .latest; return }      // kho chưa phát hành bản nào
+        guard let d = got?.0, let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let tag = o["tag_name"] as? String,
               let page = (o["html_url"] as? String).flatMap(URL.init), let zip = (o["assets"] as? [[String: Any]] ?? []).compactMap({ ($0["browser_download_url"] as? String).flatMap(URL.init) }).first(where: { $0.pathExtension == "zip" })
         else { step = .failed("Chưa hỏi được GitHub. Dock Studio sẽ thử lại sau."); return }
         let v = tag.hasPrefix("v") ? String(tag.dropFirst()) : tag
