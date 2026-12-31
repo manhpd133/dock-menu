@@ -4,6 +4,8 @@
 
 Thay dock mặc định của macOS bằng một dock có phong cảnh, tiện ích và cả thú nuôi. Hoàn toàn miễn phí.
 
+Bản này phát triển tiếp từ [Dock Studio của kiichingo](https://github.com/kiichingo/dock-studio).
+
 **[Tải Dock Studio](https://github.com/manhpd133/dock-menu/releases/latest)** · Máy Mac chip Apple (M1 trở lên) · macOS 26 trở lên · [Có gì mới](CHANGELOG.md)
 
 ![Mười giao diện lịch sử Việt Nam](docs/09-lich-su.png)

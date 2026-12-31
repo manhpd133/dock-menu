@@ -2,7 +2,7 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/manhpd133/dock-menu/releases).
 
-## Chưa phát hành
+## 1.3 (31/12/2026)
 
 **Menu chuột phải giống Dock của macOS hơn**
 
