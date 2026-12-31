@@ -2,9 +2,13 @@
 
 Bản mới nhất ở trên cùng. Tải tại [trang phát hành](https://github.com/manhpd133/dock-menu/releases).
 
-## 1.3 (31/12/2026)
+## 1.4 (31/12/2026)
 
-Gồm mọi thay đổi của bản 1.2 bên dưới: chạy trên chip Intel từ macOS 12.3 và chip Apple từ macOS 14.
+- Chạy được trên máy đời cũ hơn: chip Intel từ macOS 12.3 Monterey, chip Apple từ macOS 14 Sonoma. Bản 1.3 chỉ chạy trên chip Apple với macOS 26.
+- Có thêm tiện ích Hạn mức AI, tự gỡ khi app bị kẹt và các sửa lỗi ghi ở mục 1.2 bên dưới.
+- Bản cho Intel và macOS cũ mới được thử giả lập, chưa thử trên máy thật.
+
+## 1.3 (31/12/2026)
 
 **Menu chuột phải giống Dock của macOS hơn**
 
